@@ -29,7 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
  * one second, because a worker can still be leaving its run loop for a few microseconds after
  * the pool reports that it has terminated.
  */
-class ExecutorTerminationTest {
+class TallyRunnerExecutorTerminationTest {
 
     private static final Duration GENEROUS_DEADLINE = Duration.ofMinutes(1);
     private static final int THREADS = 8;

@@ -26,7 +26,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  * generates (not by {@code tally}), and the per-line totals recomputed from data/ in
  * DIAGNOSIS.md section 1.2.
  */
-class BatchTallyConcurrencyTest {
+class TallyRunnerGoldenDataTest {
 
     private static final Path DATA = Path.of("data");
     private static final Duration DEADLINE = Duration.ofMinutes(1);

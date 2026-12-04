@@ -24,7 +24,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  * <p>The reader counts in LogFiles are static and shared by every test in
  * the JVM, so each test measures how much they change rather than resetting them.
  */
-class BatchTallyReaderLifecycleTest {
+class TallyRunnerReaderLifecycleTest {
 
     @TempDir
     Path tempDir;

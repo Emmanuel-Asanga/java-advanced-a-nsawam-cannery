@@ -18,12 +18,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Stage 3 (defects F6/F9, observation O6): a failure in any log file reaches the caller
- * as a TallyFailedException instead of being lost, and a run never returns partial totals.
+ * tally() on small folders. Stage 3 (defects F6/F9, observation O6): a failure in any
+ * log file reaches the caller as a TallyFailedException instead of being lost, and a run
+ * never returns partial totals. Stage 5 (defect F7): an unknown record type fails the run.
  *
  * <p>Each test builds its own data folder in a {@code @TempDir}; nothing reads data/.
  */
-class BatchTallyFailureReportingTest {
+class TallyRunnerTest {
 
     private static final Duration GENEROUS_DEADLINE = Duration.ofMinutes(1);
 
@@ -107,6 +108,35 @@ class BatchTallyFailureReportingTest {
                 () -> TallyRunner.tally(dataDir, 1, Duration.ZERO));
 
         assertTrue(failure.getMessage().contains("did not finish"), failure.getMessage());
+    }
+
+    @Test
+    @DisplayName("a REWORK line fails the whole run, naming file and line, and closes every reader")
+    void unknownTypeFailsTheRun() throws IOException {
+        writeLog("LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100\n");
+        writeLog("LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,7\nLINE_B,LINE_B-S1-2,REWORK,12\n");
+        int openedBefore = LogFiles.readersOpened();
+        int closedBefore = LogFiles.readersClosed();
+
+        TallyFailedException failure = assertThrows(TallyFailedException.class,
+                () -> TallyRunner.tally(dataDir, 2, GENEROUS_DEADLINE));
+
+        assertTrue(failure.getMessage().endsWith("LINE_B_shift01.log: line 2: unknown record type \"REWORK\""),
+                failure.getMessage());
+        assertEquals(2, LogFiles.readersOpened() - openedBefore, "readers opened");
+        assertEquals(2, LogFiles.readersClosed() - closedBefore, "readers closed");
+    }
+
+    @Test
+    @DisplayName("an empty log file is valid and contributes nothing")
+    void emptyFileContributesNothing() throws Exception {
+        writeLog("LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100\n");
+        writeLog("LINE_B_shift01.log", "");
+
+        TallyResult result = TallyRunner.tally(dataDir, 2, GENEROUS_DEADLINE);
+
+        assertEquals(Map.of("LINE_A", 100L), result.shippableByLine());
+        assertEquals(0L, result.heldCases());
     }
 
     private void writeLog(String name, String content) throws IOException {
