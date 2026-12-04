@@ -2,13 +2,12 @@ package com.amalitech.cannery.parse;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.amalitech.cannery.record.ProductionRecord;
@@ -32,32 +31,39 @@ class LogLineParserTest {
     /**
      * One sample log line per record type. Adding a type to ProductionRecord's permits
      * list without a sample here (and a token in parseLine) fails
-     * {@link #everyRecordTypeHasAParsableSample()}.
+     * {@link #everyRecordTypeHasAParsableSample(Class)}.
      */
     private static final Map<Class<? extends ProductionRecord>, String> SAMPLE_LINE_BY_TYPE = Map.of(
             Standard.class, "LINE_A,LINE_A-S1-1,STANDARD,100",
             QualityHold.class, "LINE_A,LINE_A-S1-2,QUALITY_HOLD,40");
 
     @Test
-    @DisplayName("STANDARD and QUALITY_HOLD lines become the matching records")
-    void parsesBothKnownTypes() throws Exception {
+    @DisplayName("a STANDARD line becomes a Standard record")
+    void parsesStandardLine() throws Exception {
         assertEquals(new Standard("LINE_A", "LINE_A-S1-1", 100),
                 LogLineParser.parseLine("LINE_A,LINE_A-S1-1,STANDARD,100", FILE, 1));
+    }
+
+    @Test
+    @DisplayName("a QUALITY_HOLD line becomes a QualityHold record")
+    void parsesQualityHoldLine() throws Exception {
         assertEquals(new QualityHold("LINE_B", "LINE_B-S2-7", 40),
                 LogLineParser.parseLine("LINE_B,LINE_B-S2-7,QUALITY_HOLD,40", FILE, 2));
     }
 
-    @Test
-    @DisplayName("every permitted record type has a sample line that parses to that type")
-    void everyRecordTypeHasAParsableSample() throws Exception {
-        Set<Class<?>> permitted = Arrays.stream(ProductionRecord.class.getPermittedSubclasses())
-                .collect(Collectors.toSet());
+    /** Read from the sealed interface, so a newly permitted type is a new case here. */
+    static Stream<Class<?>> permittedRecordTypes() {
+        return Arrays.stream(ProductionRecord.class.getPermittedSubclasses());
+    }
 
-        assertEquals(permitted, Set.copyOf(SAMPLE_LINE_BY_TYPE.keySet()),
-                "add a sample line for every permitted ProductionRecord type");
-        for (var sample : SAMPLE_LINE_BY_TYPE.entrySet()) {
-            assertInstanceOf(sample.getKey(), LogLineParser.parseLine(sample.getValue(), FILE, 1));
-        }
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("permittedRecordTypes")
+    @DisplayName("every permitted record type has a sample line that parses to that type")
+    void everyRecordTypeHasAParsableSample(Class<?> recordType) throws Exception {
+        String sample = SAMPLE_LINE_BY_TYPE.get(recordType);
+
+        assertNotNull(sample, "add a sample line (and a token in parseLine) for " + recordType.getSimpleName());
+        assertInstanceOf(recordType, LogLineParser.parseLine(sample, FILE, 1));
     }
 
     /** Each malformed line with the reason the operator is shown for it. */
