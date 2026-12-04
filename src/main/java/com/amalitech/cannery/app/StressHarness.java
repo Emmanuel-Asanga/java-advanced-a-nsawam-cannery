@@ -15,11 +15,14 @@ import com.amalitech.cannery.tally.TallyResult;
  */
 final class StressHarness {
 
+    // Only the first few problem runs are printed, so a bad night does not flood the log.
+    private static final int MAX_PROBLEM_LINES = 10;
+
     private StressHarness() {
     }
 
     static void stress(int runs, int threads) throws IOException, InterruptedException {
-        String[] expectedFields = Files.readString(BatchTally.DATA.resolve("EXPECTED.txt")).trim().split(",");
+        String[] expectedFields = Files.readString(BatchTally.DATA.resolve(DataGenerator.EXPECTED_FILE)).trim().split(",");
         long expectedGrand = Long.parseLong(expectedFields[0]);
         long expectedHeldCases = Long.parseLong(expectedFields[1]);
         int expectedHeldRunNotes = Integer.parseInt(expectedFields[2]);
@@ -40,7 +43,7 @@ final class StressHarness {
                 result = BatchTally.tally(threads);
             } catch (TallyFailedException failure) {
                 failedRuns++;
-                if (problemLinesShown++ < 10) System.out.println("run " + i + ": tally failed: " + failure.getMessage());
+                if (problemLinesShown++ < MAX_PROBLEM_LINES) System.out.println("run " + i + ": tally failed: " + failure.getMessage());
                 continue;
             }
             // Same three values and the same comparison as before, read from the result.
@@ -52,7 +55,7 @@ final class StressHarness {
                     || heldRunNotes != expectedHeldRunNotes;
             if (crashed) crashedRuns++;
             if (wrong) wrongRuns++;
-            if ((crashed || wrong) && problemLinesShown++ < 10) {
+            if ((crashed || wrong) && problemLinesShown++ < MAX_PROBLEM_LINES) {
                 System.out.println("run " + i + ": grand " + grandTotal + " (expected " + expectedGrand
                         + "), held cases " + heldCases + " (expected " + expectedHeldCases
                         + "), held-run notes " + heldRunNotes + " (expected " + expectedHeldRunNotes + ")"

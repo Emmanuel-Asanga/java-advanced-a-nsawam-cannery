@@ -18,6 +18,11 @@ public final class BatchTally {
 
     static final Path DATA = Paths.get("data");
 
+    // The nightly run uses 8 worker threads, as the original did.
+    static final int PRODUCTION_THREADS = 8;
+    static final int DEFAULT_STRESS_RUNS = 200;
+    static final int DEFAULT_STRESS_THREADS = 16;
+
     private BatchTally() {
     }
 
@@ -25,8 +30,9 @@ public final class BatchTally {
         String cmd = args.length > 0 ? args[0] : "run";
         switch (cmd) {
             case "generate" -> DataGenerator.generate();
-            case "stress" -> StressHarness.stress(args.length > 1 ? Integer.parseInt(args[1]) : 200,
-                                                  args.length > 2 ? Integer.parseInt(args[2]) : 16);
+            case "stress" -> StressHarness.stress(
+                    args.length > 1 ? Integer.parseInt(args[1]) : DEFAULT_STRESS_RUNS,
+                    args.length > 2 ? Integer.parseInt(args[2]) : DEFAULT_STRESS_THREADS);
             default -> {
                 try {
                     runOnce();
@@ -51,6 +57,6 @@ public final class BatchTally {
     }
 
     static void runOnce() throws TallyFailedException, InterruptedException {
-        System.out.print(ReportFormatter.format(tally(8)));
+        System.out.print(ReportFormatter.format(tally(PRODUCTION_THREADS)));
     }
 }

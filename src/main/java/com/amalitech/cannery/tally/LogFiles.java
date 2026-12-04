@@ -14,6 +14,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Finds the log files in a folder and opens them, counting every reader opened and closed. */
 public final class LogFiles {
 
+    /** Which files in the data folder are shift logs. */
+    public static final String LOG_GLOB = "*.log";
+
     // Counts every log reader opened and closed. The stress mode reports them.
     // Private, so only openLog can count; everyone else can read them, and the stress
     // harness can reset them before a series of runs.
@@ -48,7 +51,7 @@ public final class LogFiles {
 
     static List<Path> listData(Path dir) throws IOException {
         List<Path> logFiles = new ArrayList<>();
-        try (DirectoryStream<Path> entries = Files.newDirectoryStream(dir, "*.log")) {
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(dir, LOG_GLOB)) {
             for (Path logFile : entries) logFiles.add(logFile);
         }
         logFiles.sort(Comparator.naturalOrder());
