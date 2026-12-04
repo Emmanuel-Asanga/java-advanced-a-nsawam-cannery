@@ -8,6 +8,8 @@ The nightly tally now gives the correct totals at every thread count tested. On 
 
 **System:** `src/main/java/BatchTally.java` (single file, Java 21 target). **Before:** tag `baseline-original` (commit `066d380`). **After:** commit `ccaf585` (stages 1–5). Final evidence is in commit `fd1d39f`.
 
+**Since then.** A later quality pass split the single file into packages (`com.amalitech.cannery.*`) without changing behaviour, and extended the tests to 73 (`QUALITY-PASS.md`, Section 6 below). Sections 1–5 describe the code as it was at `ccaf585`, so file, class and method names there are the single-file ones. The current layout is in `README.md`. Everything is merged into `main` and pushed to GitHub.
+
 **How to read this document.** Each section keeps two things apart:
 
 - **Implemented** means the change is in the code at the commit named.
@@ -23,7 +25,7 @@ Where something was not tested, the document says so. Defect IDs (F1–F9) come 
 | Unknown record types F7, reentrancy F8 | Implemented (`ccaf585`, `e781931`); verified by tests and bad-data runs |
 | Report text unchanged | Verified byte-for-byte (30 of 30 runs) |
 | Rework records | Not implemented by design; the extension path is in place and was tested with a compile check |
-| Branch state | All stages merged to local `main`; not yet pushed to `origin` (Section 7.1) |
+| Branch state | All stages, the quality pass and the review fixes merged into `main` and pushed to `origin` (Section 7.1) |
 
 ## 1. Original defects, root causes and business impact
 
@@ -212,7 +214,7 @@ Rework is not implemented, because its business rules have not been defined. Unt
 2. **Add a field to the result** (for example `reworkCases` in `TallyResult`).
    - Guard: the record's constructor changes, so `EMPTY`, `FileTally.toResult()` and `TallyResult.merge` fail to compile until they are updated.
 3. **Map the `REWORK` token in `parseLine`.**
-   - A switch on a string cannot be checked by the compiler, so two runtime guards cover it. First, unknown tokens fail the run. Second, the test `ProductionRecordParserTest.everyRecordTypeHasAParsableSample` checks that every permitted record type has a sample line that parses to it. A new type without a token or a sample line fails that test.
+   - A switch on a string cannot be checked by the compiler, so two runtime guards cover it. First, unknown tokens fail the run. Second, the test `LogLineParserTest.everyRecordTypeHasAParsableSample` (called `ProductionRecordParserTest` before the quality pass) checks that every permitted record type has a sample line that parses to it. A new type without a token or a sample line fails that test.
 4. **Decide the report.** Agree any new report line with the business before writing it.
 5. **Leave the data generator's existing sequence alone.** `generate` uses `Random(42)`. Inserting a new random draw would change every later value, and with it `data/` and `EXPECTED.txt`. Generate rework lines behind a flag or from a separate `Random`.
 
@@ -282,6 +284,7 @@ The same before/after comparison was repeated on Linux (OpenJDK 21.0.13, 2 CPUs)
 - `mvn test` on the diagnosis machine at `ccaf585`: 42 tests, 0 failures (recorded in the stage 5 file).
 - `mvn clean test` on the diagnosis machine at `fd1d39f` plus `ExecutorTerminationTest.java` (since committed in `553a232`): 46 tests, 0 failures, run 2026-12-04 14:11 UTC (`fix-evidence/verification/windows-mvn-test.txt`).
 - The test classes are `BatchTallyConcurrencyTest` (9), `BatchTallyFailureReportingTest` (5), `BatchTallyReaderLifecycleTest` (4), `ExecutorTerminationTest` (4), `ProductionRecordParserTest` (15) and `TallyAccountingTest` (9).
+- After the quality pass: `mvn clean verify` on `main` gives 73 tests in 11 classes, 0 failures, with no compiler warnings and a JaCoCo coverage report. The classes are listed in `TESTING.md`.
 - Stages 1 and 2 recorded their new tests failing against the previous code and passing against the fix. That red-then-green check used plain-Java copies of the tests in the Linux container, because Maven could not download JUnit there. Stage 3–5 tests use new methods, so they could not compile against the older code; their failing case was shown end to end instead, with the stress runs and broken data folders. The JUnit runs themselves were done on Windows.
 - The timeout test uses a zero deadline, not a genuinely slow file. It shows the deadline path fails the run cleanly, but not behaviour under a real slow disk.
 
@@ -360,7 +363,7 @@ Rejecting them is a business decision that has not been made.
 
 ## 7. Known limits and outstanding actions
 
-The code fix is complete and verified, and all work is now committed and merged on local main. Only the push to GitHub remains. The list below was checked against the local repository on 2026-12-04 at 14:45.
+The code fix is complete and verified, and all work is committed, merged into `main` and pushed to GitHub. The list below was first checked on 2026-12-04 at 14:45, and the push was confirmed against `origin` later the same day.
 
 ### 7.1 Repository actions before hand-over
 
@@ -371,9 +374,9 @@ The code fix is complete and verified, and all work is now committed and merged 
 - [x] Note the missing baseline evidence. Done: addendum at the end of `DIAGNOSIS.md` (`a536d3b`). The raw `baseline-evidence/` files were not recovered; the addendum points to the two later re-measurements of the original code.
 - [x] Update `README.md`. Done: `666e193` adds the `--release 21` build, the exit codes and the failed-runs line.
 - [x] Copy this handover into the repository. Done: `HANDOVER.md`, with `IMPLEMENTATION-SUMMARY.md`, on branch `docs/handover`, merged into `main`.
-- [ ] Push `main`, the branches and the tags. **Not done:** pushing to GitHub is blocked from the session that made these commits. Run `git push origin main docs/handover feat/f7-sealed-records-strict-parser chore/stage-6-final-evidence --tags` from a terminal on your computer.
+- [x] Push `main`, the branches and the tags. Done: `main`, `docs/handover`, `feat/f7-sealed-records-strict-parser`, `chore/stage-6-final-evidence` and the tag `baseline-original` are on `origin`.
 
-After the merges, `main` was built with `javac --release 21` and checked on Linux (OpenJDK 21, 2 CPUs): `stress 200 16` × 3 gave 0 of 600 wrong, 0 failed and 90,000 of 90,000 readers closed, exit 0. `run` matched `EXPECTED.txt`. `mvn test` was not rerun on the merged `main`, because Maven Central was unreachable there; the last JUnit result is 46 tests, 0 failures, on the same code (Section 5.7).
+After the merges, `main` was built with `javac --release 21` and checked on Linux (OpenJDK 21, 2 CPUs): `stress 200 16` × 3 gave 0 of 600 wrong, 0 failed and 90,000 of 90,000 readers closed, exit 0. `run` matched `EXPECTED.txt`. `mvn test` was not rerun on the merged `main`, because Maven Central was unreachable there; the last JUnit result is 46 tests, 0 failures, on the same code (Section 5.7). Since then, `mvn clean verify` has been run on `main` on the diagnosis machine: 73 tests pass (Section 5.7).
 
 ### 7.2 Not tested
 
@@ -390,14 +393,24 @@ After the merges, `main` was built with `javac --release 21` and checked on Linu
 
 ## 8. Comparison with the assignment requirements
 
-The assignment rubric itself was not available: it is not in the repository or the project files. This comparison therefore uses the hand-in list in `README.md` and the eight points requested for this handover. It should be re-checked against the lab brief before submission.
+When this handover was first written the rubric was not available, so Sections 8.1 and 8.2 use the hand-in list in `README.md` and the eight points requested for this handover. The rubric has since been checked; Section 8.0 maps each part of it to where it is covered.
+
+### 8.0 Rubric
+
+| Rubric part | Weight | Where it is covered |
+| --- | --- | --- |
+| Diagnosis | 25% | `DIAGNOSIS.md`, committed before the first code change (observations O1–O6, each classified, with stress evidence). Root causes and business impact: Section 1.2. Why the failures were intermittent: Section 1.4. Risk ranking and the most dangerous defect (F6): Section 1.5 |
+| Fix correctness | 25% | Sections 2 and 2.1; the code on `main`. Report unchanged byte for byte (Section 5.4) |
+| Evidence | 15% | Section 5; `fix-evidence/stage-6-final-evidence.md`; one evidence file per stage; re-verified after the quality pass (`fix-evidence/quality-pass-evidence.md`) |
+| Design reasoning | 20% | Section 3 (the short rationale) and Section 4 (rework); `DESIGN-PROPOSAL.md` and its independent critique `DESIGN-REVIEW.md` |
+| Improvement | remainder | Section 6: the quality pass; `QUALITY-PASS.md` |
 
 ### 8.1 README hand-in list
 
 | Requirement | Status | Gap |
 | --- | --- | --- |
 | `DIAGNOSIS.md`, committed before the first code change, using stress results | Met. Committed in `1069199` (10:14), before the first fix `a81f191` (12:13) | Its raw evidence folder is not in the repository; an addendum now says so |
-| Corrected version, right under load | Met in code (`ccaf585`) | On `main`; not yet pushed |
+| Corrected version, right under load | Met in code (`ccaf585`) | On `main`, pushed |
 | Before and after stress results | Met (Section 5) | None |
 | Short design rationale | Met in `DESIGN-PROPOSAL.md` and Section 3 | The proposal is long; the brief asks for a short rationale. Section 3 here may serve as the short version |
 | One improvement | Met (Section 6) | Named explicitly: the quality pass (`README.md`, "The one improvement"; `QUALITY-PASS.md`) |
@@ -420,7 +433,7 @@ The assignment rubric itself was not available: it is not in the repository or t
 
 ### 8.3 Most important gaps to close
 
-1. Push to GitHub (Section 7.1). Until then, a reviewer cloning the repository sees only the design documents, none of the fix.
+1. ~~Push to GitHub (Section 7.1).~~ Done.
 2. If the raw baseline files turn up, commit them. The `DIAGNOSIS.md` addendum currently explains their absence.
 3. ~~State the "one improvement" by name in the hand-in.~~ Done: `README.md`, "The one improvement".
-4. Check this document against the actual lab brief rubric.
+4. ~~Check this document against the actual lab brief rubric.~~ Done: Section 8.0.

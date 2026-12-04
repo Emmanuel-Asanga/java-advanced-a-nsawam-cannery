@@ -3,6 +3,7 @@
 **System:** Nsawam Cannery nightly production tally (`src/main/java/BatchTally.java`)
 **Base:** `baseline-original` (`066d380`). Design: `DESIGN-PROPOSAL.md` revision 2 (§11 staged plan). Defects F1–F9 and observations O1–O6 as defined there and in `DIAGNOSIS.md`.
 **Result (diagnosis machine, same settings):** 0 of 10,633 multi-threaded runs wrong (before: 10,633 of 10,633); all 1,684,500 readers closed (before: 0); exit 0 only when correct.
+**Since then:** the quality pass moved the code into packages (`com.amalitech.cannery.*`) without changing behaviour; this summary describes it at `ccaf585`, with the single-file names. See `QUALITY-PASS.md`.
 
 ## 1. The six stages
 
@@ -59,4 +60,4 @@ Each log file is a unit of work. A task reads one file through `parseLine` (the 
 - Negative counts and empty line or run-ID fields are still accepted, as in the original. Rejecting them would be a business decision.
 - `openLog` counts a reader as opened before `FileReader` succeeds, so an unreadable file shows opened > closed although nothing leaked. Left unchanged as the instrument.
 - JDK 21 runtime on Windows and multi-hour handle behaviour were not tested.
-- All stages are merged into `main` (stage 5: `476f940`, stage 6: `2774564`). See `HANDOVER.md` for the full handover and the remaining push to GitHub.
+- All stages are merged into `main` (stage 5: `476f940`, stage 6: `2774564`), followed by the quality pass, and pushed to GitHub. See `HANDOVER.md` for the full handover.
