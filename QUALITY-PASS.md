@@ -141,6 +141,8 @@ on the same machine with the same settings (details: `fix-evidence/quality-pass-
 | Exit code 0 | 61 of 61 invocations | **61 of 61** |
 | `run` report | matches `EXPECTED.txt` | **byte-identical** to the original on 1 thread and to stage 6 |
 
+The 11,230 runs are the stress runs of Steps 4–6. Stage 6's own headline gives 11,233 because it also counts the 3 `run` invocations of Step 3. The 61 invocations are those 3 plus 58 stress invocations.
+
 The script checks every step against stage 6 and reports `RESULT: no regression`.
 
 **Checked after every commit** (not only at the end): the tests; `run` byte-identical to the

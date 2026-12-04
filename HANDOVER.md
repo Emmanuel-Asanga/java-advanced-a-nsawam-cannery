@@ -337,7 +337,7 @@ that, and proves it did not change the job's behaviour.
 The quality pass was behaviour-preserving, and this was checked rather than assumed
 (`fix-evidence/quality-pass-evidence.md`):
 
-- All the stage 6 stress settings were repeated on the same machine: 0 of 11,230 runs wrong,
+- All the stage 6 stress settings were repeated on the same machine: 0 of 11,230 stress runs wrong (stage 6 counts 11,233 with the 3 `run` invocations),
   0 failed, 1,684,500 of 1,684,500 readers closed, exit 0 in 61 of 61 invocations.
 - The `run` report is byte-identical to the original code on 1 thread, and to stage 6.
 - After every commit, the output and exit code on bad data were byte-identical to the build
