@@ -75,31 +75,30 @@ stress results as evidence; a corrected version that is right under load, with b
 after stress results; a short design rationale; and one improvement. You will talk
 through your work in a live review.
 
-## The one improvement: strict input checking and a typed record model
+## The one improvement: the quality pass
 
-**What it is.** Beyond fixing the concurrency defects, the job now refuses to total data it
-does not understand. It was delivered in stage 5 (`ccaf585`) and kept through the quality pass:
+**What it is.** The brief asked for a diagnosis, a fix that is right under load, and a design
+that makes the coming rework type safe to add (stages 1-5). Beyond that, the code was made
+easy and safe to change for the next engineer, without changing what the job does
+(`QUALITY-PASS.md`):
 
-- `LogLineParser.parseLine` is the only code that knows the log line format. It rejects a blank
-  line, the wrong number of fields, a count that is not a whole number and any unknown record type.
-- Each rejection raises `MalformedRecordException` naming the file, line and reason, for example
-  `data/LINE_B_shift01.log: line 2: unknown record type "REWORK"`. `run` then prints no report
-  and exits 1.
-- `ProductionRecord` is a `sealed` interface, and `FileTally.accept` handles every record kind
-  in one exhaustive `switch`.
+- The single 399-line file became five packages (`record`, `parse`, `tally`, `report`, `app`),
+  one responsibility each.
+- The commands take their data folder and output streams as parameters and return an exit
+  code, so they can be tested. `System.exit` is called only in `main`.
+- 46 tests became 73. Command-level tests now check what the scheduler and operator rely on:
+  the report, the stderr reason and the exit code (0 only when the result can be trusted).
+  Characterisation tests pin the business rules that were deliberately left open.
+- A bug was planted for each test class to show the tests can fail (`TESTING.md`). The build
+  fails on any compiler warning, and JaCoCo reports coverage.
 
-**Why it matters to the business.** The original job, given a new record type or a malformed
-line, silently left those cases out of the totals or ignored the bad field, and still exited 0.
-Whoever read the morning report would act on totals that looked right but were not. Now a bad
-night fails loudly and points at the exact line to fix, so a silently wrong report is never printed.
+**Why it matters to the business.** The exit code is the night job's promise to the scheduler:
+the original broke it by always exiting 0. That promise, and the report text, are now guarded
+by tests, so a later change, including the rework change, cannot silently break them.
 
-**Why it matters to the next developer.** The rework run type is coming. With the sealed model,
-adding a `Rework` record without an accounting rule is a compile error, not a silent gap in the
-totals. Old code that meets rework data before the change is deployed stops with a clear message
-instead of under-counting.
+**Proof that it changed nothing.** Every stage 6 stress setting was repeated on the same
+machine: 0 of 11,230 runs wrong, every reader closed, and the report byte-identical to the
+original code (`fix-evidence/quality-pass-evidence.md`).
 
-**What it does not change.** On today's data the report and stress results are identical to the
-stage 4 fix. Negative counts and empty line or run-ID fields are still accepted, as in the
-original; rejecting them is a business decision not yet made.
-
-Full detail and evidence: `HANDOVER.md`, Section 6.
+Stage 5 (strict input checking and the `sealed` record model) is part of the fix and of the
+rework requirement, not the extra. Full detail: `HANDOVER.md`, Section 6.
