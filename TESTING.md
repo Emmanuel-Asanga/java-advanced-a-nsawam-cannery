@@ -20,8 +20,8 @@ reach package-private members without widening them.
 | `tally.TallyRunnerReaderLifecycleTest` | 4 | integration | Every reader opened is closed, on success and on failure. |
 | `tally.TallyRunnerExecutorTerminationTest` | 4 | integration | No worker thread outlives a call. |
 | `tally.TallyRunnerGoldenDataTest` | 9 | integration | On the real `data/`, at 1 to 64 threads, every run matches `EXPECTED.txt`, the 1-thread result and the recomputed report. |
-| `app.BatchTallyCommandTest` | 9 | command | `run`, `stress` and `generate` as the night job sees them: stdout, stderr and exit code. |
-| **Total** | **72** | | |
+| `app.BatchTallyCommandTest` | 10 | command | `run`, `stress` and `generate` as the night job sees them: stdout, stderr and exit code. `stress` restores the JVM-wide handler it installs. |
+| **Total** | **73** | | |
 
 `testsupport.LogFolder` writes logs into a test's temporary folder, one record per
 argument, so the log format is written in one place in the tests too.
@@ -32,8 +32,8 @@ argument, so the log format is written in one place in the tests too.
 |---|---:|---:|
 | Unit (no files, no threads) | 24 | 34 |
 | Integration (real files, thread pools) | 22 | 29 |
-| Command level (exit codes, printed output) | 0 | 9 |
-| **Total** | **46** | **72** |
+| Command level (exit codes, printed output) | 0 | 10 |
+| **Total** | **46** | **73** |
 
 Almost all of the run time (about 6 s of 8 s) is `TallyRunnerGoldenDataTest`, which runs
 the full `data/` folder 20 times at each of 7 thread counts.
@@ -56,8 +56,8 @@ the full `data/` folder 20 times at each of 7 thread counts.
   `stress`, which resets them itself, as it always has. Tests run one class at a time
   (Surefire's default), so the counts do not interleave.
 - **Global handler.** `stress` installs a JVM-wide default uncaught-exception handler (kept
-  on purpose, QUALITY-AUDIT.md J8). In the test JVM it stays installed after
-  `BatchTallyCommandTest`. It only increments a counter, so it does not affect other tests.
+  on purpose, QUALITY-AUDIT.md J8) and restores the previous one when it ends, so it does
+  not leak into other tests. `stressRestoresTheUncaughtExceptionHandler` checks this.
 
 ## 3. Planted bugs: can each test class fail? (CQ 9)
 
@@ -80,6 +80,7 @@ Windows 11, JDK 25, after commit `5fc6b64`. The full suite was green again after
 | P10 | `ReportFormatterTest` | "held runs" prints held cases instead of the number of notes. | **red** (2 of 3) | `formatsAFullReport`, `countsHeldRunsByNote` |
 | P11 | `BatchTallyCommandTest` | `stress` exits 0 when runs failed (the O6 defect). | **red** (1 of 9) | `stressCountsFailedRunsAndExitsFailed` |
 | P12 | `BatchTallyCommandTest` | `run` drops the `also failed:` lines. | **red** (1 of 9) | `failedRunPrintsReasonsAndExitsFailed` |
+| P13 | `BatchTallyCommandTest` | `stress` no longer restores the previous uncaught-exception handler (planted after the review fix). | **red** (1 of 10) | `stressRestoresTheUncaughtExceptionHandler` |
 
 The stage 4 planted bugs (no defensive copy, overwriting merge, shared `FileTally`, notes in
 a `HashSet`) are recorded in IMPLEMENTATION-SUMMARY.md section 4.
