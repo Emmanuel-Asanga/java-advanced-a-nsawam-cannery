@@ -2,7 +2,7 @@
 
 **System:** Nsawam Cannery nightly production tally (`src/main/java/BatchTally.java`)
 **Base:** tag `baseline-original` (`066d380`). Observation IDs (O1–O6) refer to `DIAGNOSIS.md`.
-**Status:** Design approved for implementation. The open decisions are settled in §10. No code has been changed yet.
+**Status:** Revision 1, as approved for implementation (no code had been changed then). The open decisions are settled in §10. **Revision 2** (the changes made after `DESIGN-REVIEW.md`, and the staged plan) is recorded in §11. Where §11 differs from §1–10, §11 is what was built.
 
 ---
 
@@ -273,3 +273,49 @@ The criterion for each: what best serves the assignment, which is "fix it proper
 
 - Section 9's failure-injection row changes: a blank line → normal result; malformed line, unknown `REWORK` line, unreadable file → exit 1.
 - Implementation order: (1) nested types and `TallyRunner`, (2) `runOnce` and `stress` updated (crash counting from thrown failures, F9), (3) JUnit tests, (4) before/after stress runs built with `--release 21`, (5) design rationale write-up from this document.
+
+---
+
+## 11. Revision 2: changes after review, and the staged plan
+
+`DESIGN-REVIEW.md` critiqued revision 1, and its §5 lists the changes accepted for revision 2.
+The revised text was not committed at the time. This section records those changes as they
+were implemented, so that the proposal, the review and the code agree. Sections 1–10 above are
+revision 1, unchanged.
+
+### 11.1 Changes accepted from the review
+
+| Finding | Change in revision 2 | Where it shows in the delivered work |
+|---|---|---|
+| R1: one big change | Delivered in stages, each with a prediction written in advance and a stress run after it (§11.2). Defects count as "identified" until their stage confirms them | One commit and one evidence file per stage (`fix-evidence/stage-*.txt`) |
+| R2: Alternative B overstated | Shared concurrent collections are a legitimate, smaller fix for F1–F4. The case for confinement rests on what holds: no shared state to reason about, a merge that is testable without threads, and per-file failures that reach the caller | Stage 2 used a synchronised set as an experiment to isolate F1/F2, then removed it in stage 4 (`HANDOVER.md` §3.3) |
+| R3: the measuring instrument | The stress comparison and output lines stay as they were. "with a crashed worker" stays and is documented as 0 by construction. A "runs where the tally failed" line is added | `stress` output; `README.md`, "Exit codes and failure reporting" |
+| R4: `stress` always exits 0 | `stress` exits 1 when any run is wrong or failed | Stage 3 |
+| R5: Maven not checked | Decision 4 depended on `mvn -v`, with a plain-Java `selftest` fallback. Maven was available on the diagnosis machine, so the fallback was not needed | `pom.xml`; JUnit 5, test scope |
+| R6: blank lines | **Decision 6 reversed: blank and whitespace-only lines are rejected** ("blank line"), like any other malformed line. Section 9's failure-injection row changes back: a blank line → exit 1 | Stage 5; parser tests for blank and whitespace-only lines |
+| R7: too many types | Five kinds of type; the parser, file access, orchestration and report are static methods | Code at `ccaf585` |
+| R8: smaller corrections | `openLog` unchanged as the instrument; the permitted-subclass coverage test specified; "identified" wording | `openLog`; `everyRecordTypeHasAParsableSample` |
+| R9, R10: references and commit order | Cross-references corrected; the commit order follows §11.2 | — |
+
+Decisions 1, 2, 3 and 5 were kept unchanged in revision 2.
+
+### 11.2 Staged plan and predictions
+
+Each stage fixes one group of defects, states in advance what its stress run should show,
+and is measured before the next stage starts.
+
+| Stage | Defects | Change | Prediction | Result (evidence) |
+|---|---|---|---|---|
+| 1 | F5 | Reader opened in try-with-resources | Readers closed = opened; wrong runs unchanged | Confirmed (`stage-1-close-readers.txt`) |
+| 2 | F1, F2 | Experiment only: notes list replaced by a synchronised set | Crashes → 0; notes = 740; totals still wrong | Confirmed. Grand total still wrong in 2,773 of 3,000 runs, which isolates F3/F4 (`stage-2-notes-set-experiment.txt`) |
+| 3 | F6, F9 | `Callable` + `invokeAll` with a deadline; failures reach the caller; `run` and `stress` exit 1 on failure | No failed runs on clean data; `stress` now exits 1 while totals are still wrong | Confirmed (`stage-3-propagate-failures.txt`) |
+| 4 | F3, F4, F8 | Confine and merge: per-file `FileTally`, immutable `TallyResult`, merge on the caller in file order; experiment removed | 0 wrong runs at 1–64 threads | Confirmed, 0 of 7,600 (`stage-4-confine-and-merge.txt`) |
+| 5 | F7 | Sealed records, exhaustive switch, strict parser | Stress unchanged; bad data fails loudly | Confirmed (`stage-5-sealed-records-strict-parser.txt`) |
+| 6 | — | Evidence only: the diagnosis steps repeated on the diagnosis machine | 0 wrong at every setting; every reader closed | Confirmed (`stage-6-final-evidence.md`) |
+
+### 11.3 Later change: decision 3
+
+Decision 3 (a single file) held for the whole fix, so each stage was one reviewable diff. The
+quality pass that followed revisited it and split the code into packages, without changing
+behaviour (`QUALITY-PASS.md` §2). Item 4 of §0 ("the single-file `javac` build") applies to the
+fix, not to the code as it is now.
