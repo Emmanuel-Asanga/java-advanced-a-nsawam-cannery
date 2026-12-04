@@ -15,10 +15,25 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class LogFiles {
 
     // Counts every log reader opened and closed. The stress mode reports them.
-    public static final AtomicInteger READERS_OPENED = new AtomicInteger();
-    public static final AtomicInteger READERS_CLOSED = new AtomicInteger();
+    // Private, so only openLog can count; everyone else can read them, and the stress
+    // harness can reset them before a series of runs.
+    private static final AtomicInteger READERS_OPENED = new AtomicInteger();
+    private static final AtomicInteger READERS_CLOSED = new AtomicInteger();
 
     private LogFiles() {
+    }
+
+    public static int readersOpened() {
+        return READERS_OPENED.get();
+    }
+
+    public static int readersClosed() {
+        return READERS_CLOSED.get();
+    }
+
+    public static void resetReaderCounts() {
+        READERS_OPENED.set(0);
+        READERS_CLOSED.set(0);
     }
 
     static BufferedReader openLog(Path f) throws IOException {

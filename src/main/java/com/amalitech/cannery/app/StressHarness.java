@@ -26,8 +26,7 @@ final class StressHarness {
         // fires and "with a crashed worker" is 0 by construction. Such failures are now
         // counted as failed runs instead (see "runs where the tally failed").
         Thread.setDefaultUncaughtExceptionHandler((t, ex) -> crashedWorkers.incrementAndGet());
-        LogFiles.READERS_OPENED.set(0);
-        LogFiles.READERS_CLOSED.set(0);
+        LogFiles.resetReaderCounts();
         int wrong = 0, crashedRuns = 0, failed = 0, shown = 0;
         for (int i = 0; i < runs; i++) {
             int before = crashedWorkers.get();
@@ -55,8 +54,8 @@ final class StressHarness {
         }
         System.out.println("--- " + runs + " runs on " + threads + " threads: " + wrong + " wrong, "
                 + crashedRuns + " with a crashed worker, " + (runs - wrong - failed) + " correct");
-        System.out.println("--- log readers opened: " + LogFiles.READERS_OPENED.get()
-                + ", closed: " + LogFiles.READERS_CLOSED.get());
+        System.out.println("--- log readers opened: " + LogFiles.readersOpened()
+                + ", closed: " + LogFiles.readersClosed());
         System.out.println("--- runs where the tally failed: " + failed);
         // A non-zero exit lets scripts and CI notice a bad result (O6: was always 0).
         if (wrong > 0 || failed > 0) System.exit(1);

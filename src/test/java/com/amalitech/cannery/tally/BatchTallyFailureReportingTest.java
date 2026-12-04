@@ -48,8 +48,8 @@ class BatchTallyFailureReportingTest {
     void malformedLineFailsTheRun() throws IOException {
         writeLog("LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100\n");
         writeLog("LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,not-a-number\n");
-        int openedBefore = LogFiles.READERS_OPENED.get();
-        int closedBefore = LogFiles.READERS_CLOSED.get();
+        int openedBefore = LogFiles.readersOpened();
+        int closedBefore = LogFiles.readersClosed();
 
         TallyFailedException failure = assertThrows(TallyFailedException.class,
                 () -> TallyRunner.tally(dataDir, 2, GENEROUS_DEADLINE));
@@ -58,8 +58,8 @@ class BatchTallyFailureReportingTest {
         MalformedRecordException malformed =
                 assertInstanceOf(MalformedRecordException.class, failure.getCause());
         assertInstanceOf(NumberFormatException.class, malformed.getCause());
-        assertEquals(2, LogFiles.READERS_OPENED.get() - openedBefore, "readers opened");
-        assertEquals(2, LogFiles.READERS_CLOSED.get() - closedBefore, "readers closed");
+        assertEquals(2, LogFiles.readersOpened() - openedBefore, "readers opened");
+        assertEquals(2, LogFiles.readersClosed() - closedBefore, "readers closed");
     }
 
     @Test

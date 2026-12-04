@@ -21,7 +21,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  * {@code tallyFile} must be closed, whether the file is read to the end or
  * processing stops with an exception.
  *
- * <p>READERS_OPENED and READERS_CLOSED are static and shared by every test in
+ * <p>The reader counts in LogFiles are static and shared by every test in
  * the JVM, so each test measures how much they change rather than resetting them.
  */
 class BatchTallyReaderLifecycleTest {
@@ -37,13 +37,13 @@ class BatchTallyReaderLifecycleTest {
                 LINE_A,LINE_A-S1-2,QUALITY_HOLD,40
                 LINE_A,LINE_A-S1-3,STANDARD,25
                 """);
-        int openedBefore = LogFiles.READERS_OPENED.get();
-        int closedBefore = LogFiles.READERS_CLOSED.get();
+        int openedBefore = LogFiles.readersOpened();
+        int closedBefore = LogFiles.readersClosed();
 
         TallyResult result = TallyRunner.tallyFile(log);
 
-        assertEquals(1, LogFiles.READERS_OPENED.get() - openedBefore, "readers opened");
-        assertEquals(1, LogFiles.READERS_CLOSED.get() - closedBefore, "readers closed");
+        assertEquals(1, LogFiles.readersOpened() - openedBefore, "readers opened");
+        assertEquals(1, LogFiles.readersClosed() - closedBefore, "readers closed");
         // Business behaviour is unchanged by the fix.
         assertEquals(Map.of("LINE_A", 125L), result.shippableByLine());
         assertEquals(40L, result.heldCases());
@@ -60,14 +60,14 @@ class BatchTallyReaderLifecycleTest {
     void closesReaderWhenProcessingThrows(String badLine) throws IOException {
         Path log = writeLog("bad.log",
                 "LINE_A,LINE_A-S1-1,STANDARD,100\n" + badLine + "\nLINE_A,LINE_A-S1-3,STANDARD,25\n");
-        int openedBefore = LogFiles.READERS_OPENED.get();
-        int closedBefore = LogFiles.READERS_CLOSED.get();
+        int openedBefore = LogFiles.readersOpened();
+        int closedBefore = LogFiles.readersClosed();
 
         // A bad line is rejected by the parser; this test is about the reader.
         assertThrows(MalformedRecordException.class, () -> TallyRunner.tallyFile(log));
 
-        assertEquals(1, LogFiles.READERS_OPENED.get() - openedBefore, "readers opened");
-        assertEquals(1, LogFiles.READERS_CLOSED.get() - closedBefore, "readers closed");
+        assertEquals(1, LogFiles.readersOpened() - openedBefore, "readers opened");
+        assertEquals(1, LogFiles.readersClosed() - closedBefore, "readers closed");
     }
 
     private Path writeLog(String name, String content) throws IOException {

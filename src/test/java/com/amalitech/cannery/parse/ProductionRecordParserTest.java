@@ -114,16 +114,16 @@ class ProductionRecordParserTest {
         Files.writeString(dataDir.resolve("LINE_A_shift01.log"), "LINE_A,LINE_A-S1-1,STANDARD,100\n");
         Files.writeString(dataDir.resolve("LINE_B_shift01.log"),
                 "LINE_B,LINE_B-S1-1,STANDARD,7\nLINE_B,LINE_B-S1-2,REWORK,12\n");
-        int openedBefore = LogFiles.READERS_OPENED.get();
-        int closedBefore = LogFiles.READERS_CLOSED.get();
+        int openedBefore = LogFiles.readersOpened();
+        int closedBefore = LogFiles.readersClosed();
 
         TallyFailedException failure = assertThrows(TallyFailedException.class,
                 () -> TallyRunner.tally(dataDir, 2, Duration.ofMinutes(1)));
 
         assertTrue(failure.getMessage().endsWith("LINE_B_shift01.log: line 2: unknown record type \"REWORK\""),
                 failure.getMessage());
-        assertEquals(2, LogFiles.READERS_OPENED.get() - openedBefore, "readers opened");
-        assertEquals(2, LogFiles.READERS_CLOSED.get() - closedBefore, "readers closed");
+        assertEquals(2, LogFiles.readersOpened() - openedBefore, "readers opened");
+        assertEquals(2, LogFiles.readersClosed() - closedBefore, "readers closed");
     }
 
     @Test
