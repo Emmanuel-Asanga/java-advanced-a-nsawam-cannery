@@ -104,4 +104,36 @@ class LogLineParserTest {
 
         assertInstanceOf(NumberFormatException.class, e.getCause());
     }
+
+    // ---------------------------------------------------------------- characterisation
+    // Inputs the parser accepts today, as the original did. Whether to reject them is a
+    // business decision (IMPLEMENTATION-SUMMARY.md section 6), not a refactoring, so these
+    // tests fail if someone tightens the parser without that decision.
+
+    static Stream<Arguments> acceptedAsInOriginal() {
+        return Stream.of(
+                Arguments.of("LINE_A,LINE_A-S1-1,STANDARD,-5", new Standard("LINE_A", "LINE_A-S1-1", -5)),
+                Arguments.of("LINE_A,LINE_A-S1-1,QUALITY_HOLD,-5", new QualityHold("LINE_A", "LINE_A-S1-1", -5)),
+                Arguments.of("LINE_A,LINE_A-S1-1,STANDARD,+100", new Standard("LINE_A", "LINE_A-S1-1", 100)),
+                Arguments.of(",LINE_A-S1-1,STANDARD,100", new Standard("", "LINE_A-S1-1", 100)),
+                Arguments.of("LINE_A,,QUALITY_HOLD,40", new QualityHold("LINE_A", "", 40)),
+                // A space is kept, so "LINE_A " is reported as a different line from "LINE_A".
+                Arguments.of("LINE_A ,LINE_A-S1-1,STANDARD,100", new Standard("LINE_A ", "LINE_A-S1-1", 100)));
+    }
+
+    @ParameterizedTest(name = "accepts \"{0}\"")
+    @MethodSource("acceptedAsInOriginal")
+    @DisplayName("negative counts, empty fields and spaces in text fields are accepted, as in the original")
+    void acceptedAsInOriginal(String text, ProductionRecord expected) throws Exception {
+        assertEquals(expected, LogLineParser.parseLine(text, FILE, 1));
+    }
+
+    @Test
+    @DisplayName("a space around the count is rejected, as in the original (Long.parseLong does not trim)")
+    void spaceAroundCountRejectedAsInOriginal() {
+        MalformedRecordException e = assertThrows(MalformedRecordException.class,
+                () -> LogLineParser.parseLine("LINE_A,LINE_A-S1-1,STANDARD, 100", FILE, 1));
+
+        assertEquals("line 1: case count is not a whole number: \" 100\"", e.getMessage());
+    }
 }
