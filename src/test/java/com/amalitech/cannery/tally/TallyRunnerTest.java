@@ -9,9 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
 
 import com.amalitech.cannery.parse.MalformedRecordException;
 
@@ -137,5 +139,29 @@ class TallyRunnerTest {
 
         assertEquals(Map.of("LINE_A", 100L), result.shippableByLine());
         assertEquals(0L, result.heldCases());
+    }
+
+    @Test
+    @DisplayName("a folder with no log files gives an empty tally, not a failure")
+    void folderWithNoLogsGivesEmptyTally() throws Exception {
+        Files.writeString(dataDir.resolve("EXPECTED.txt"), "0,0,0");
+
+        TallyResult result = TallyRunner.tally(dataDir, 2, GENEROUS_DEADLINE);
+
+        assertEquals(Map.of(), result.shippableByLine());
+        assertEquals(0L, result.heldCases());
+        assertEquals(Set.of(), result.heldRunNotes());
+    }
+
+    @Test
+    @DisplayName("a data folder that does not exist fails the run, naming the folder")
+    void missingFolderFailsTheRun() {
+        Path missing = dataDir.resolve("no-such-folder");
+
+        TallyFailedException failure = assertThrows(TallyFailedException.class,
+                () -> TallyRunner.tally(missing, 2, GENEROUS_DEADLINE));
+
+        assertTrue(failure.getMessage().startsWith("could not list " + missing + ": "), failure.getMessage());
+        assertInstanceOf(NoSuchFileException.class, failure.getCause());
     }
 }
