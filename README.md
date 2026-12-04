@@ -74,3 +74,32 @@ See the lab brief: DIAGNOSIS.md, committed before your first code change and usi
 stress results as evidence; a corrected version that is right under load, with before and
 after stress results; a short design rationale; and one improvement. You will talk
 through your work in a live review.
+
+## The one improvement: strict input checking and a typed record model
+
+**What it is.** Beyond fixing the concurrency defects, the job now refuses to total data it
+does not understand. It was delivered in stage 5 (`ccaf585`) and kept through the quality pass:
+
+- `LogLineParser.parseLine` is the only code that knows the log line format. It rejects a blank
+  line, the wrong number of fields, a count that is not a whole number and any unknown record type.
+- Each rejection raises `MalformedRecordException` naming the file, line and reason, for example
+  `data/LINE_B_shift01.log: line 2: unknown record type "REWORK"`. `run` then prints no report
+  and exits 1.
+- `ProductionRecord` is a `sealed` interface, and `FileTally.accept` handles every record kind
+  in one exhaustive `switch`.
+
+**Why it matters to the business.** The original job, given a new record type or a malformed
+line, silently left those cases out of the totals or ignored the bad field, and still exited 0.
+Whoever read the morning report would act on totals that looked right but were not. Now a bad
+night fails loudly and points at the exact line to fix, so a silently wrong report is never printed.
+
+**Why it matters to the next developer.** The rework run type is coming. With the sealed model,
+adding a `Rework` record without an accounting rule is a compile error, not a silent gap in the
+totals. Old code that meets rework data before the change is deployed stops with a clear message
+instead of under-counting.
+
+**What it does not change.** On today's data the report and stress results are identical to the
+stage 4 fix. Negative counts and empty line or run-ID fields are still accepted, as in the
+original; rejecting them is a business decision not yet made.
+
+Full detail and evidence: `HANDOVER.md`, Section 6.
