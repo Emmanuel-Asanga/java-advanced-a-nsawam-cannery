@@ -1,0 +1,3 @@
+--- 200 runs on 2 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+--- runs where the tally failed: 0

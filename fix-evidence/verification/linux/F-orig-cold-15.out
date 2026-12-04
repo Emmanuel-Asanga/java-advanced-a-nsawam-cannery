@@ -1,0 +1,3 @@
+run 0: grand 725235 (expected 822257), held cases 65112 (expected 73815), held-run notes 619 (expected 740), a worker thread crashed
+--- 1 runs on 16 threads: 1 wrong, 1 with a crashed worker, 0 correct
+--- log readers opened: 150, closed: 0

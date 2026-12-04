@@ -1,0 +1,4 @@
+/tmp/tmp.n0JnVcNg5R/ext/BatchTally.java:325: error: the switch statement does not cover all possible input values
+            switch (productionRecord) {
+            ^
+1 error
