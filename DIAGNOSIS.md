@@ -471,3 +471,22 @@ File `src/main/java/BatchTally.java` at commit `066d3809f771981f626c626118a7719b
 153              boolean crashed = crashedWorkers.get() > before;
 154              boolean bad = grand != expGrand || job.heldCases != expScalar || job.warnings.size() != expWarnings;
 ```
+
+---
+
+## Addendum (2026-12-04, after the fix): raw baseline files not in the repository
+
+This document cites raw files under `baseline-evidence/` and three analysis scripts
+(Appendix B). Those files were not committed and are not in this repository or its history.
+The figures above are as recorded at the time and have not been altered.
+
+The original code was measured again after the diagnosis, independently of those files:
+
+- `fix-evidence/final/summary.txt`, control C1: original code, `javac --release 21`,
+  `stress 200 16` x 3 on the diagnosis machine: 600 of 600 runs wrong, 140 with a crashed
+  worker, 0 of 90,000 readers closed, exit 0 each time.
+- `fix-evidence/verification/linux/summary.txt`: original code on Linux (OpenJDK 21):
+  wrong at every thread count from 2 to 64, 20 of 20 cold JVMs wrong, readers never closed.
+
+These confirm the defects, but they do not reproduce every figure in this document.
+
