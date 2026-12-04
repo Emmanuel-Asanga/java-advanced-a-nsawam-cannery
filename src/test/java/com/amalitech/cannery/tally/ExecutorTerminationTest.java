@@ -1,3 +1,5 @@
+package com.amalitech.cannery.tally;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,7 +43,7 @@ class ExecutorTerminationTest {
         writeValidLogs(12);
         Set<Thread> before = poolThreads();
 
-        BatchTally.tally(dataDir, THREADS, GENEROUS_DEADLINE);
+        TallyRunner.tally(dataDir, THREADS, GENEROUS_DEADLINE);
 
         assertEquals(List.of(), workersStillAlive(before));
     }
@@ -53,8 +55,8 @@ class ExecutorTerminationTest {
         writeLog("LINE_B_shift99.log", "LINE_B,LINE_B-S99-1,STANDARD,not-a-number\n");
         Set<Thread> before = poolThreads();
 
-        assertThrows(BatchTally.TallyFailedException.class,
-                () -> BatchTally.tally(dataDir, THREADS, GENEROUS_DEADLINE));
+        assertThrows(TallyFailedException.class,
+                () -> TallyRunner.tally(dataDir, THREADS, GENEROUS_DEADLINE));
 
         assertEquals(List.of(), workersStillAlive(before));
     }
@@ -65,8 +67,8 @@ class ExecutorTerminationTest {
         writeValidLogs(12);
         Set<Thread> before = poolThreads();
 
-        BatchTally.TallyFailedException failure = assertThrows(BatchTally.TallyFailedException.class,
-                () -> BatchTally.tally(dataDir, 1, Duration.ZERO));
+        TallyFailedException failure = assertThrows(TallyFailedException.class,
+                () -> TallyRunner.tally(dataDir, 1, Duration.ZERO));
 
         assertTrue(failure.getMessage().contains("did not finish"), failure.getMessage());
         assertEquals(List.of(), workersStillAlive(before));
@@ -79,7 +81,7 @@ class ExecutorTerminationTest {
         Set<Thread> before = poolThreads();
 
         for (int i = 0; i < 50; i++) {
-            BatchTally.tally(dataDir, THREADS, GENEROUS_DEADLINE);
+            TallyRunner.tally(dataDir, THREADS, GENEROUS_DEADLINE);
         }
 
         assertEquals(List.of(), workersStillAlive(before));

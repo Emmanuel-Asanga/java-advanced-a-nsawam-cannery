@@ -1,3 +1,5 @@
+package com.amalitech.cannery.tally;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.nio.file.Files;
@@ -7,6 +9,8 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+
+import com.amalitech.cannery.report.ReportFormatter;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,10 +37,10 @@ class BatchTallyConcurrencyTest {
     @DisplayName("every run at every thread count matches EXPECTED.txt and the 1-thread result")
     void resultDoesNotDependOnThreadCount(int threads) throws Exception {
         String[] expected = Files.readString(DATA.resolve("EXPECTED.txt")).trim().split(",");
-        BatchTally.TallyResult reference = BatchTally.tally(DATA, 1, DEADLINE);
+        TallyResult reference = TallyRunner.tally(DATA, 1, DEADLINE);
 
         for (int run = 0; run < RUNS_PER_THREAD_COUNT; run++) {
-            BatchTally.TallyResult result = BatchTally.tally(DATA, threads, DEADLINE);
+            TallyResult result = TallyRunner.tally(DATA, threads, DEADLINE);
 
             assertEquals(Long.parseLong(expected[0]), result.grandTotal(), "grand total, run " + run);
             assertEquals(Long.parseLong(expected[1]), result.heldCases(), "held cases, run " + run);
@@ -59,21 +63,21 @@ class BatchTallyConcurrencyTest {
                 + "Held cases: 73815 (740 held runs)" + nl
                 + "Grand shippable total: 822257" + nl;
 
-        assertEquals(expected, BatchTally.formatReport(BatchTally.tally(DATA, 8, DEADLINE)));
+        assertEquals(expected, ReportFormatter.formatReport(TallyRunner.tally(DATA, 8, DEADLINE)));
     }
 
     @Test
     @DisplayName("tally() keeps no state: concurrent calls do not interfere (F8)")
     void concurrentCallsAreIndependent() throws Exception {
-        BatchTally.TallyResult reference = BatchTally.tally(DATA, 1, DEADLINE);
+        TallyResult reference = TallyRunner.tally(DATA, 1, DEADLINE);
 
         try (ExecutorService callers = Executors.newFixedThreadPool(4)) {
-            List<Future<BatchTally.TallyResult>> results = List.of(
-                    callers.submit(() -> BatchTally.tally(DATA, 8, DEADLINE)),
-                    callers.submit(() -> BatchTally.tally(DATA, 8, DEADLINE)),
-                    callers.submit(() -> BatchTally.tally(DATA, 8, DEADLINE)),
-                    callers.submit(() -> BatchTally.tally(DATA, 8, DEADLINE)));
-            for (Future<BatchTally.TallyResult> result : results) {
+            List<Future<TallyResult>> results = List.of(
+                    callers.submit(() -> TallyRunner.tally(DATA, 8, DEADLINE)),
+                    callers.submit(() -> TallyRunner.tally(DATA, 8, DEADLINE)),
+                    callers.submit(() -> TallyRunner.tally(DATA, 8, DEADLINE)),
+                    callers.submit(() -> TallyRunner.tally(DATA, 8, DEADLINE)));
+            for (Future<TallyResult> result : results) {
                 assertEquals(reference, result.get());
             }
         }

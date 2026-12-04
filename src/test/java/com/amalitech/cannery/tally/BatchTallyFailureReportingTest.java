@@ -1,3 +1,5 @@
+package com.amalitech.cannery.tally;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -8,6 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
+
+import com.amalitech.cannery.parse.MalformedRecordException;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,7 +35,7 @@ class BatchTallyFailureReportingTest {
     void validFolderGivesCorrectTotals() throws Exception {
         writeLog("LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100\nLINE_A,LINE_A-S1-2,QUALITY_HOLD,40\n");
         writeLog("LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,7\n");
-        BatchTally.TallyResult result = BatchTally.tally(dataDir, 4, GENEROUS_DEADLINE);
+        TallyResult result = TallyRunner.tally(dataDir, 4, GENEROUS_DEADLINE);
 
         assertEquals(107L, result.grandTotal());
         assertEquals(Map.of("LINE_A", 100L, "LINE_B", 7L), result.shippableByLine());
@@ -44,18 +48,18 @@ class BatchTallyFailureReportingTest {
     void malformedLineFailsTheRun() throws IOException {
         writeLog("LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100\n");
         writeLog("LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,not-a-number\n");
-        int openedBefore = BatchTally.READERS_OPENED.get();
-        int closedBefore = BatchTally.READERS_CLOSED.get();
+        int openedBefore = LogFiles.READERS_OPENED.get();
+        int closedBefore = LogFiles.READERS_CLOSED.get();
 
-        BatchTally.TallyFailedException failure = assertThrows(BatchTally.TallyFailedException.class,
-                () -> BatchTally.tally(dataDir, 2, GENEROUS_DEADLINE));
+        TallyFailedException failure = assertThrows(TallyFailedException.class,
+                () -> TallyRunner.tally(dataDir, 2, GENEROUS_DEADLINE));
 
         assertTrue(failure.getMessage().contains("LINE_B_shift01.log: line 1:"), failure.getMessage());
-        BatchTally.MalformedRecordException malformed =
-                assertInstanceOf(BatchTally.MalformedRecordException.class, failure.getCause());
+        MalformedRecordException malformed =
+                assertInstanceOf(MalformedRecordException.class, failure.getCause());
         assertInstanceOf(NumberFormatException.class, malformed.getCause());
-        assertEquals(2, BatchTally.READERS_OPENED.get() - openedBefore, "readers opened");
-        assertEquals(2, BatchTally.READERS_CLOSED.get() - closedBefore, "readers closed");
+        assertEquals(2, LogFiles.READERS_OPENED.get() - openedBefore, "readers opened");
+        assertEquals(2, LogFiles.READERS_CLOSED.get() - closedBefore, "readers closed");
     }
 
     @Test
@@ -65,8 +69,8 @@ class BatchTallyFailureReportingTest {
         // A directory matching *.log cannot be opened as a file, on Windows and on Linux.
         Files.createDirectory(dataDir.resolve("LINE_B_shift01.log"));
 
-        BatchTally.TallyFailedException failure = assertThrows(BatchTally.TallyFailedException.class,
-                () -> BatchTally.tally(dataDir, 2, GENEROUS_DEADLINE));
+        TallyFailedException failure = assertThrows(TallyFailedException.class,
+                () -> TallyRunner.tally(dataDir, 2, GENEROUS_DEADLINE));
 
         assertTrue(failure.getMessage().contains("LINE_B_shift01.log"), failure.getMessage());
         assertInstanceOf(IOException.class, failure.getCause());
@@ -79,8 +83,8 @@ class BatchTallyFailureReportingTest {
         writeLog("LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,7\n");
         writeLog("LINE_C_shift01.log", "LINE_C,LINE_C-S1-1,STANDARD,bad\n");
 
-        BatchTally.TallyFailedException failure = assertThrows(BatchTally.TallyFailedException.class,
-                () -> BatchTally.tally(dataDir, 2, GENEROUS_DEADLINE));
+        TallyFailedException failure = assertThrows(TallyFailedException.class,
+                () -> TallyRunner.tally(dataDir, 2, GENEROUS_DEADLINE));
 
         // Futures are checked in file order, so the first file is the one thrown.
         assertTrue(failure.getMessage().contains("LINE_A_shift01.log"), failure.getMessage());
@@ -99,8 +103,8 @@ class BatchTallyFailureReportingTest {
             writeLog("LINE_A_shift0" + i + ".log", "LINE_A,LINE_A-S" + i + "-1,STANDARD,10\n");
         }
 
-        BatchTally.TallyFailedException failure = assertThrows(BatchTally.TallyFailedException.class,
-                () -> BatchTally.tally(dataDir, 1, Duration.ZERO));
+        TallyFailedException failure = assertThrows(TallyFailedException.class,
+                () -> TallyRunner.tally(dataDir, 1, Duration.ZERO));
 
         assertTrue(failure.getMessage().contains("did not finish"), failure.getMessage());
     }

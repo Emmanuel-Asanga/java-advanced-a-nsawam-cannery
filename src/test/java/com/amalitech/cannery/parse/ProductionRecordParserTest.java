@@ -1,3 +1,5 @@
+package com.amalitech.cannery.parse;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -11,6 +13,14 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+
+import com.amalitech.cannery.record.ProductionRecord;
+import com.amalitech.cannery.record.QualityHold;
+import com.amalitech.cannery.record.Standard;
+import com.amalitech.cannery.tally.LogFiles;
+import com.amalitech.cannery.tally.TallyFailedException;
+import com.amalitech.cannery.tally.TallyResult;
+import com.amalitech.cannery.tally.TallyRunner;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,9 +41,9 @@ class ProductionRecordParserTest {
      * list without a sample here (and a token in parseLine) fails
      * {@link #everyRecordTypeHasAParsableSample()}.
      */
-    private static final Map<Class<? extends BatchTally.ProductionRecord>, String> SAMPLE_LINE_BY_TYPE = Map.of(
-            BatchTally.Standard.class, "LINE_A,LINE_A-S1-1,STANDARD,100",
-            BatchTally.QualityHold.class, "LINE_A,LINE_A-S1-2,QUALITY_HOLD,40");
+    private static final Map<Class<? extends ProductionRecord>, String> SAMPLE_LINE_BY_TYPE = Map.of(
+            Standard.class, "LINE_A,LINE_A-S1-1,STANDARD,100",
+            QualityHold.class, "LINE_A,LINE_A-S1-2,QUALITY_HOLD,40");
 
     @TempDir
     Path dataDir;
@@ -41,29 +51,29 @@ class ProductionRecordParserTest {
     @Test
     @DisplayName("STANDARD and QUALITY_HOLD lines become the matching records")
     void parsesBothKnownTypes() throws Exception {
-        assertEquals(new BatchTally.Standard("LINE_A", "LINE_A-S1-1", 100),
-                BatchTally.parseLine("LINE_A,LINE_A-S1-1,STANDARD,100", FILE, 1));
-        assertEquals(new BatchTally.QualityHold("LINE_B", "LINE_B-S2-7", 40),
-                BatchTally.parseLine("LINE_B,LINE_B-S2-7,QUALITY_HOLD,40", FILE, 2));
+        assertEquals(new Standard("LINE_A", "LINE_A-S1-1", 100),
+                LogLineParser.parseLine("LINE_A,LINE_A-S1-1,STANDARD,100", FILE, 1));
+        assertEquals(new QualityHold("LINE_B", "LINE_B-S2-7", 40),
+                LogLineParser.parseLine("LINE_B,LINE_B-S2-7,QUALITY_HOLD,40", FILE, 2));
     }
 
     @Test
     @DisplayName("a held run's note text is exactly as before")
     void noteTextIsUnchanged() {
         assertEquals("Held: 40 cases on LINE_A, run LINE_A-S1-2",
-                new BatchTally.QualityHold("LINE_A", "LINE_A-S1-2", 40).note());
+                new QualityHold("LINE_A", "LINE_A-S1-2", 40).note());
     }
 
     @Test
     @DisplayName("every permitted record type has a sample line that parses to that type")
     void everyRecordTypeHasAParsableSample() throws Exception {
-        Set<Class<?>> permitted = Arrays.stream(BatchTally.ProductionRecord.class.getPermittedSubclasses())
+        Set<Class<?>> permitted = Arrays.stream(ProductionRecord.class.getPermittedSubclasses())
                 .collect(Collectors.toSet());
 
         assertEquals(permitted, Set.copyOf(SAMPLE_LINE_BY_TYPE.keySet()),
                 "add a sample line for every permitted ProductionRecord type");
         for (var sample : SAMPLE_LINE_BY_TYPE.entrySet()) {
-            assertInstanceOf(sample.getKey(), BatchTally.parseLine(sample.getValue(), FILE, 1));
+            assertInstanceOf(sample.getKey(), LogLineParser.parseLine(sample.getValue(), FILE, 1));
         }
     }
 
@@ -81,8 +91,8 @@ class ProductionRecordParserTest {
     })
     @DisplayName("malformed lines are rejected with the file and line number")
     void rejectsMalformedLines(String text) {
-        BatchTally.MalformedRecordException e = assertThrows(BatchTally.MalformedRecordException.class,
-                () -> BatchTally.parseLine(text, FILE, 7));
+        MalformedRecordException e = assertThrows(MalformedRecordException.class,
+                () -> LogLineParser.parseLine(text, FILE, 7));
 
         assertEquals(FILE.toString(), e.file());
         assertEquals(7, e.lineNumber());
@@ -92,8 +102,8 @@ class ProductionRecordParserTest {
     @Test
     @DisplayName("a non-numeric count keeps the NumberFormatException as its cause")
     void nonNumericCountKeepsCause() {
-        BatchTally.MalformedRecordException e = assertThrows(BatchTally.MalformedRecordException.class,
-                () -> BatchTally.parseLine("LINE_A,LINE_A-S1-1,STANDARD,ten", FILE, 3));
+        MalformedRecordException e = assertThrows(MalformedRecordException.class,
+                () -> LogLineParser.parseLine("LINE_A,LINE_A-S1-1,STANDARD,ten", FILE, 3));
 
         assertInstanceOf(NumberFormatException.class, e.getCause());
     }
@@ -104,16 +114,16 @@ class ProductionRecordParserTest {
         Files.writeString(dataDir.resolve("LINE_A_shift01.log"), "LINE_A,LINE_A-S1-1,STANDARD,100\n");
         Files.writeString(dataDir.resolve("LINE_B_shift01.log"),
                 "LINE_B,LINE_B-S1-1,STANDARD,7\nLINE_B,LINE_B-S1-2,REWORK,12\n");
-        int openedBefore = BatchTally.READERS_OPENED.get();
-        int closedBefore = BatchTally.READERS_CLOSED.get();
+        int openedBefore = LogFiles.READERS_OPENED.get();
+        int closedBefore = LogFiles.READERS_CLOSED.get();
 
-        BatchTally.TallyFailedException failure = assertThrows(BatchTally.TallyFailedException.class,
-                () -> BatchTally.tally(dataDir, 2, Duration.ofMinutes(1)));
+        TallyFailedException failure = assertThrows(TallyFailedException.class,
+                () -> TallyRunner.tally(dataDir, 2, Duration.ofMinutes(1)));
 
         assertTrue(failure.getMessage().endsWith("LINE_B_shift01.log: line 2: unknown record type \"REWORK\""),
                 failure.getMessage());
-        assertEquals(2, BatchTally.READERS_OPENED.get() - openedBefore, "readers opened");
-        assertEquals(2, BatchTally.READERS_CLOSED.get() - closedBefore, "readers closed");
+        assertEquals(2, LogFiles.READERS_OPENED.get() - openedBefore, "readers opened");
+        assertEquals(2, LogFiles.READERS_CLOSED.get() - closedBefore, "readers closed");
     }
 
     @Test
@@ -122,7 +132,7 @@ class ProductionRecordParserTest {
         Files.writeString(dataDir.resolve("LINE_A_shift01.log"), "LINE_A,LINE_A-S1-1,STANDARD,100\n");
         Files.writeString(dataDir.resolve("LINE_B_shift01.log"), "");
 
-        BatchTally.TallyResult result = BatchTally.tally(dataDir, 2, Duration.ofMinutes(1));
+        TallyResult result = TallyRunner.tally(dataDir, 2, Duration.ofMinutes(1));
 
         assertEquals(Map.of("LINE_A", 100L), result.shippableByLine());
         assertEquals(0L, result.heldCases());

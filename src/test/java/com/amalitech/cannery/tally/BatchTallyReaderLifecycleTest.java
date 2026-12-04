@@ -1,3 +1,5 @@
+package com.amalitech.cannery.tally;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -5,6 +7,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+
+import com.amalitech.cannery.parse.MalformedRecordException;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,13 +37,13 @@ class BatchTallyReaderLifecycleTest {
                 LINE_A,LINE_A-S1-2,QUALITY_HOLD,40
                 LINE_A,LINE_A-S1-3,STANDARD,25
                 """);
-        int openedBefore = BatchTally.READERS_OPENED.get();
-        int closedBefore = BatchTally.READERS_CLOSED.get();
+        int openedBefore = LogFiles.READERS_OPENED.get();
+        int closedBefore = LogFiles.READERS_CLOSED.get();
 
-        BatchTally.TallyResult result = BatchTally.tallyFile(log);
+        TallyResult result = TallyRunner.tallyFile(log);
 
-        assertEquals(1, BatchTally.READERS_OPENED.get() - openedBefore, "readers opened");
-        assertEquals(1, BatchTally.READERS_CLOSED.get() - closedBefore, "readers closed");
+        assertEquals(1, LogFiles.READERS_OPENED.get() - openedBefore, "readers opened");
+        assertEquals(1, LogFiles.READERS_CLOSED.get() - closedBefore, "readers closed");
         // Business behaviour is unchanged by the fix.
         assertEquals(Map.of("LINE_A", 125L), result.shippableByLine());
         assertEquals(40L, result.heldCases());
@@ -56,14 +60,14 @@ class BatchTallyReaderLifecycleTest {
     void closesReaderWhenProcessingThrows(String badLine) throws IOException {
         Path log = writeLog("bad.log",
                 "LINE_A,LINE_A-S1-1,STANDARD,100\n" + badLine + "\nLINE_A,LINE_A-S1-3,STANDARD,25\n");
-        int openedBefore = BatchTally.READERS_OPENED.get();
-        int closedBefore = BatchTally.READERS_CLOSED.get();
+        int openedBefore = LogFiles.READERS_OPENED.get();
+        int closedBefore = LogFiles.READERS_CLOSED.get();
 
         // A bad line is rejected by the parser; this test is about the reader.
-        assertThrows(BatchTally.MalformedRecordException.class, () -> BatchTally.tallyFile(log));
+        assertThrows(MalformedRecordException.class, () -> TallyRunner.tallyFile(log));
 
-        assertEquals(1, BatchTally.READERS_OPENED.get() - openedBefore, "readers opened");
-        assertEquals(1, BatchTally.READERS_CLOSED.get() - closedBefore, "readers closed");
+        assertEquals(1, LogFiles.READERS_OPENED.get() - openedBefore, "readers opened");
+        assertEquals(1, LogFiles.READERS_CLOSED.get() - closedBefore, "readers closed");
     }
 
     private Path writeLog(String name, String content) throws IOException {
