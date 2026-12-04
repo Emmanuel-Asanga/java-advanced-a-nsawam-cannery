@@ -1,4 +1,4 @@
-# Nsawam Cannery Nightly Tally: Technical Handover
+# Technical handover: Nsawam Cannery nightly tally
 
 4 December 2026 · Emmanuel Asanga
 
@@ -317,7 +317,7 @@ that, and proves it did not change the job's behaviour.
   - Characterisation tests pin the business rules that were deliberately left open (negative
     counts, empty fields), so changing them takes a decision.
   - Parser tests check the exact reason given to the operator, not only that a line is rejected.
-- **Evidence that the tests can fail.** One bug was planted per test class, 13 in all. 12 were
+- **Evidence that the tests can fail.** At least one bug was planted per test class, 14 in all. 13 were
   caught, and the one that cannot fail on Windows is explained (`TESTING.md` §3).
 - **A build that keeps the quality.** `-Xlint:all -Werror` fails the build on any compiler
   warning. JaCoCo reports coverage: 98.6% of lines and 84.2% of branches, with every uncovered
@@ -337,7 +337,7 @@ that, and proves it did not change the job's behaviour.
 The quality pass was behaviour-preserving, and this was checked rather than assumed
 (`fix-evidence/quality-pass-evidence.md`):
 
-- All the stage 6 stress settings were repeated on the same machine: 0 of 11,230 runs wrong,
+- All the stage 6 stress settings were repeated on the same machine: 0 of 11,230 stress runs wrong (stage 6 counts 11,233 with the 3 `run` invocations),
   0 failed, 1,684,500 of 1,684,500 readers closed, exit 0 in 61 of 61 invocations.
 - The `run` report is byte-identical to the original code on 1 thread, and to stage 6.
 - After every commit, the output and exit code on bad data were byte-identical to the build

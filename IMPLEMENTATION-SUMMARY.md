@@ -1,4 +1,4 @@
-# IMPLEMENTATION-SUMMARY.md: what was changed, why, and how it was proven
+# Implementation summary: what was changed, why, and how it was proven
 
 **System:** Nsawam Cannery nightly production tally (`src/main/java/BatchTally.java`)
 **Base:** `baseline-original` (`066d380`). Design: `DESIGN-PROPOSAL.md` revision 2 (§11 staged plan). Defects F1–F9 and observations O1–O6 as defined there and in `DIAGNOSIS.md`.

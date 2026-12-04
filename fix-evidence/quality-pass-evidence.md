@@ -24,6 +24,8 @@ and its report is byte-identical to the original's.
 | `run` report | matches `EXPECTED.txt` in 3 of 3 | matches in 3 of 3, **byte-identical** to the original (1 thread) and to stage 6 |
 | Process handles, Step 6 | 96–407 (default heap); 38–410 (2 GB) | 99–436; 75–436 (flat, see §3) |
 
+The 11,230 runs are the stress runs of Steps 4–6. Stage 6's own headline gives 11,233 because it also counts the 3 `run` invocations of Step 3. The 61 invocations are those 3 plus 58 stress invocations.
+
 ## 2. Step by step (same settings as stage 6)
 
 | Step | Settings | Stage 6 | Quality pass |

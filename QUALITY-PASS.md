@@ -14,20 +14,33 @@ n, **Adv n** = Java Advanced chapter n.
 
 ---
 
+## 0. Constraints
+
+The pass was bound by these constraints, cited below and in `QUALITY-AUDIT.md` as "hard constraint n":
+
+1. The report output stays byte-identical. The stress harness's comparison and its existing output lines do not change.
+2. The concurrency design stays: per-file confinement (`FileTally`), the immutable `TallyResult`, the merge on the caller in file order, `Callable` with `invokeAll` and a deadline, the try-with-resources executor, and fail loud with exit 1. No `synchronized`, no shared mutable state, no parallel streams, no `ConcurrentHashMap`.
+3. The exhaustive `switch` over the sealed records keeps having no `default`.
+4. `openLog`'s counting stays as it is, and it is not switched to `Files.newBufferedReader`.
+5. The business rules do not change: negative counts and empty fields are still accepted, and no REWORK accounting is added.
+6. `baseline-evidence/`, the existing `fix-evidence/` files, `DIAGNOSIS.md` and earlier commits are not touched. No history is rewritten and nothing is force-pushed.
+7. No dependency beyond JUnit 5, Mockito and AssertJ is added without approval.
+8. Behaviour-preserving changes only, with the tests green after every commit.
+
 ## 1. Result in numbers
 
 | | Before (`main`) | After |
 |---|---:|---:|
-| Production source | 1 file, default package, 399 lines | 16 files in 5 packages, 656 lines |
+| Production source | 1 file, default package, 399 lines | 16 files in 5 packages, 669 lines |
 | Tests | 46 in 6 classes | 73 in 11 classes |
 | Unit / integration / command-level tests | 24 / 22 / 0 | 34 / 29 / 10 |
 | Compiler warnings (`-Xlint:all`) | 0, not enforced | 0, enforced (`-Werror`) |
-| Line / branch coverage | not measured | 98.6 % / 84.2 % (JaCoCo) |
-| Planted bugs | 4, all caught (stage 4 only) | 13 more, at least one per test class; 12 caught (`TESTING.md` §3) |
+| Line / branch coverage | not measured | 98.6% / 84.2% (JaCoCo) |
+| Planted bugs | 4, all caught (stage 4 only) | 14 more, at least one per test class; 13 caught (`TESTING.md` §3) |
 | `run` report | — | byte-identical to the original on 1 thread, and to stage 6 |
 | Stress results (stage 6 settings) | 0 wrong, 0 failed of 11,230 stress runs (stage 6) | see section 6 |
 
-The production code grew by about 250 lines. That is package and import declarations, a class
+The production code grew by about 270 lines. That is package and import declarations, a class
 comment for each of the 16 files, and two small new types (`ExitCodes`, `ExpectedTotals`), not
 new logic.
 
@@ -127,6 +140,8 @@ on the same machine with the same settings (details: `fix-evidence/quality-pass-
 | Log readers closed | 1,684,500 of 1,684,500 | **1,684,500 of 1,684,500** |
 | Exit code 0 | 61 of 61 invocations | **61 of 61** |
 | `run` report | matches `EXPECTED.txt` | **byte-identical** to the original on 1 thread and to stage 6 |
+
+The 11,230 runs are the stress runs of Steps 4–6. Stage 6's own headline gives 11,233 because it also counts the 3 `run` invocations of Step 3. The 61 invocations are those 3 plus 58 stress invocations.
 
 The script checks every step against stage 6 and reports `RESULT: no regression`.
 

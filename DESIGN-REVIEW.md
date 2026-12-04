@@ -1,4 +1,4 @@
-# DESIGN-REVIEW.md — Independent critique of DESIGN-PROPOSAL.md
+# Design review: an independent critique of the proposal
 
 **Reviewed:** `DESIGN-PROPOSAL.md`, revision 1 (the version with the settled decisions in §10). Revision 2 applies this review; see §5.
 **Stance:** reviewed as if another engineer had submitted it. Each claim is checked against `BatchTally.java` at `baseline-original`, `README.md`, `DIAGNOSIS.md`, or a compiled probe (OpenJDK 21, `javac --release 21`).
