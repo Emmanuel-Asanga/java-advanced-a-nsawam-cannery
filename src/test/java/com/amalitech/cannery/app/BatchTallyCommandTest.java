@@ -4,6 +4,8 @@ import static com.amalitech.cannery.testsupport.LogFolder.writeLog;
 import static com.amalitech.cannery.testsupport.LogFolder.writeSmallValidLogs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -24,9 +26,9 @@ import org.junit.jupiter.api.io.TempDir;
  * stdout and stderr, and the exit code. Each test uses its own data folder and captures
  * the two streams, so nothing here reads data/ or calls System.exit.
  *
- * <p>Note: {@code stress} installs a JVM-wide default uncaught-exception handler (kept on
- * purpose, see QUALITY-AUDIT.md J8). In this test JVM it stays installed afterwards; it
- * only counts, so it does not affect other tests.
+ * <p>Note: {@code stress} installs a JVM-wide default uncaught-exception handler while it
+ * runs (kept on purpose, see QUALITY-AUDIT.md J8) and restores the previous one when it
+ * ends, so it does not leak into other tests.
  */
 class BatchTallyCommandTest {
 
@@ -151,6 +153,27 @@ class BatchTallyCommandTest {
         assertEquals("run 9: grand 10 (expected 11), held cases 3 (expected 3), held-run notes 1 (expected 1)",
                 lines[9]);
         assertEquals("--- 12 runs on 1 threads: 12 wrong, 0 with a crashed worker, 0 correct", lines[10]);
+    }
+
+    @Test
+    @DisplayName("stress restores the previous uncaught-exception handler, also when it fails")
+    void stressRestoresTheUncaughtExceptionHandler() throws Exception {
+        writeSmallValidLogs(dataDir, 1);
+        new ExpectedTotals(10, 3, 1).write(dataDir);
+        Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.UncaughtExceptionHandler marker = (thread, error) -> { };
+        Thread.setDefaultUncaughtExceptionHandler(marker);
+        try {
+            execute("stress", "1", "1");
+            assertSame(marker, Thread.getDefaultUncaughtExceptionHandler(), "after a normal stress");
+
+            // 0 threads: the pool cannot be created. The exception must reach the caller
+            // (and so be printed by the JVM), not be swallowed by the stress handler.
+            assertThrows(IllegalArgumentException.class, () -> execute("stress", "1", "0"));
+            assertSame(marker, Thread.getDefaultUncaughtExceptionHandler(), "after a failed stress");
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before);
+        }
     }
 
     // ---------------------------------------------------------------- generate

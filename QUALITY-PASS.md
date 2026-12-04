@@ -19,8 +19,8 @@ n, **Adv n** = Java Advanced chapter n.
 | | Before (`main`) | After |
 |---|---:|---:|
 | Production source | 1 file, default package, 399 lines | 16 files in 5 packages, 656 lines |
-| Tests | 46 in 6 classes | 72 in 11 classes |
-| Unit / integration / command-level tests | 24 / 22 / 0 | 34 / 29 / 9 |
+| Tests | 46 in 6 classes | 73 in 11 classes |
+| Unit / integration / command-level tests | 24 / 22 / 0 | 34 / 29 / 10 |
 | Compiler warnings (`-Xlint:all`) | 0, not enforced | 0, enforced (`-Werror`) |
 | Line / branch coverage | not measured | 98.6 % / 84.2 % (JaCoCo) |
 | Planted bugs | 4, all caught (stage 4 only) | 13 more, at least one per test class; 12 caught (`TESTING.md` §3) |
@@ -87,7 +87,7 @@ No dependency was added: the only library is still JUnit 5, test scope. The two 
 |---|---|---|
 | Concurrency design | `FileTally` confined to one task; immutable `TallyResult`; merge on the caller in file order; `Callable` + `invokeAll(deadline)`; try-with-resources executor; fail loud with exit 1. | Hard constraint 2. It is the fix, proven in stage 6, and moving it to packages did not change one statement of it. |
 | Sealed switch without `default` (Q3) | A new record type needs edits in three places: `permits`, `parseLine`, `FileTally.accept`. | That is the point: the compiler refuses to build until the new type has an accounting rule. Replacing it with polymorphism would spread the rules over the records (hard constraint 3). |
-| Global uncaught-exception handler in `stress` (J8) | Looks like dead code: since stage 3 it cannot fire. | It produces the "with a crashed worker" count. The harness's output lines are the before/after evidence and must not change (hard constraint 1). |
+| Global uncaught-exception handler in `stress` (J8) | Looks like dead code: since stage 3 it cannot fire for worker threads. | It produces the "with a crashed worker" count. The harness's output lines are the before/after evidence and must not change (hard constraint 1). It is now restored when `stress` ends (section 8). |
 | `generate` builds the note text itself (J9) | Looks like a copy of `QualityHold.note()`. | `EXPECTED.txt` is the independent oracle. If `generate` called the tally's own code, a bug there would corrupt both the result and the expected answer, and the stress check would pass. The class comment of `DataGenerator` says so. |
 | Unknown commands run the tally (J16) | `stres` runs `run`. | The original did the same. Failing would be a behaviour change. A test now documents it. |
 | `openLog` with `FileReader` (J17) | Not `Files.newBufferedReader`. | It is the measuring instrument for reader leaks, unchanged since the diagnosis (hard constraint 4). It moved package with its body byte-identical. |
@@ -114,7 +114,7 @@ removed later:
 
 ## 6. Re-verification (Stage F)
 
-**Tests.** `mvn clean verify` at the end of the pass gives 72 tests, 0 failures, BUILD SUCCESS,
+**Tests.** `mvn clean verify` at the end of the pass gives 72 tests (73 after the review fixes in section 8), 0 failures, BUILD SUCCESS,
 with no compiler warnings and the JaCoCo report written. Before the pass, `main` gave 46 tests,
 0 failures.
 
@@ -136,8 +136,18 @@ reproducing `data/` exactly; and on bad data (a corrupted `EXPECTED.txt`, a REWO
 stdout, stderr and the exit code of `run` and `stress` byte-identical to the build from
 before the pass.
 
-## 7. Before merging
+## 7. Merge status
 
-- Not pushed and not merged. The branch is ready for review against `main`.
+- Merged into `main` with `--no-ff` (`0825acb`) and pushed to `origin`. The fixes in section 8 followed on a short branch.
 - `HANDOVER.md` and the `fix-evidence/` stage documents describe the single-file layout of
   their own commits. The README says so.
+
+## 8. Fixes after review
+
+Two problems found when the branch was reviewed again. Neither changes the report or the
+stress output lines.
+
+| Change | Problem | Fix |
+|---|---|---|
+| `.gitattributes`: `data/** text eol=lf` | With `core.autocrlf=true` (the Git for Windows default), a fresh clone checked `data/*.log` out with CRLF, and `generateReproducesTheSampleData`, which compares `data/` byte for byte with the LF that `generate` writes, failed (72 run, 1 failure). | `data/` is LF on every checkout. Only `data/` is listed: the files in `fix-evidence/` are captured output and stay as recorded. |
+| `StressHarness.stress` restores the previous default uncaught-exception handler in a `finally` | The handler is JVM-wide, so it also caught exceptions on the **main** thread. `stress 5 0` exited 1 with no output, because the pool's `IllegalArgumentException` was counted and never printed. The same would happen to an `Error` rethrown by `TallyRunner.resultOf`. | The exception now reaches the JVM and is printed. `stress 50 16` prints the same three lines as before. New test `stressRestoresTheUncaughtExceptionHandler` (planted bug P13 in `TESTING.md`). |

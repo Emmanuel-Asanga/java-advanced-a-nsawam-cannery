@@ -32,9 +32,22 @@ final class StressHarness {
         ExpectedTotals expected = ExpectedTotals.read(dataDir);
         AtomicInteger crashedWorkers = new AtomicInteger();
         // From stage 3, task exceptions are captured in Futures, so this handler no longer
-        // fires and "with a crashed worker" is 0 by construction. Such failures are now
-        // counted as failed runs instead (see "runs where the tally failed").
+        // fires for worker threads and "with a crashed worker" is 0 by construction. Such
+        // failures are now counted as failed runs instead (see "runs where the tally failed").
+        // The handler is JVM-wide, so the previous one is restored when stress ends.
+        // Otherwise an exception that ends stress itself (e.g. 0 threads, or an Error
+        // rethrown by the tally) would reach this handler, be counted and never printed.
+        Thread.UncaughtExceptionHandler previousHandler = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> crashedWorkers.incrementAndGet());
+        try {
+            return stressRuns(runs, threads, expected, crashedWorkers);
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(previousHandler);
+        }
+    }
+
+    private int stressRuns(int runs, int threads, ExpectedTotals expected, AtomicInteger crashedWorkers)
+            throws InterruptedException {
         LogFiles.resetReaderCounts();
         int wrongRuns = 0;
         int crashedRuns = 0;

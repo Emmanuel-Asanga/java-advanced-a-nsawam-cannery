@@ -1,0 +1,6 @@
+# The sample data is checked out with LF on every platform, whatever core.autocrlf says.
+# `generate` writes LF, and BatchTallyCommandTest compares data/ with its output byte for
+# byte, so a CRLF checkout (Git for Windows' default) would fail that test.
+# Only data/ is listed: the files in fix-evidence/ are captured output and must stay as
+# they were recorded.
+data/** text eol=lf
