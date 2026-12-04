@@ -35,16 +35,16 @@ public final class TallyRunner {
     // Read one log file into a tally of its own and return it frozen.
     // Runs inside one task: the FileTally is never seen by any other thread.
     // An unreadable file or a malformed line propagates and fails the run.
-    static TallyResult tallyFile(Path f) throws IOException, MalformedRecordException {
+    static TallyResult tallyFile(Path logFile) throws IOException, MalformedRecordException {
         FileTally fileTally = new FileTally();
         // try-with-resources: the reader is closed on every exit from this block,
         // including an exception thrown while a line is being processed.
-        try (BufferedReader r = LogFiles.openLog(f)) {
+        try (BufferedReader reader = LogFiles.openLog(logFile)) {
             String text;
             int lineNumber = 0;
-            while ((text = r.readLine()) != null) {
+            while ((text = reader.readLine()) != null) {
                 lineNumber++;
-                fileTally.accept(LogLineParser.parseLine(text, f, lineNumber));
+                fileTally.accept(LogLineParser.parseLine(text, logFile, lineNumber));
             }
         }
         return fileTally.toResult();
@@ -65,8 +65,8 @@ public final class TallyRunner {
         // to this thread through its Future instead of being lost.
         // Each task returns its file's partial result.
         List<Callable<TallyResult>> tasks = new ArrayList<>();
-        for (Path f : files) {
-            tasks.add(() -> tallyFile(f));
+        for (Path logFile : files) {
+            tasks.add(() -> tallyFile(logFile));
         }
         List<Future<TallyResult>> results;
         // ExecutorService is AutoCloseable (Java 19+), so the pool is always shut down.
@@ -92,13 +92,13 @@ public final class TallyRunner {
         return total;
     }
 
-    // The partial result of the task for file f, or the reason it failed.
+    // The partial result of the task for logFile, or the reason it failed.
     // Called only after invokeAll has returned, so every future is already done.
-    private static TallyResult resultOf(Path f, Future<TallyResult> result, Duration deadline)
+    private static TallyResult resultOf(Path logFile, Future<TallyResult> result, Duration deadline)
             throws TallyFailedException, InterruptedException {
         if (result.isCancelled()) {
             throw new TallyFailedException(
-                    f + ": did not finish within the " + deadline.toSeconds() + " s deadline", null);
+                    logFile + ": did not finish within the " + deadline.toSeconds() + " s deadline", null);
         }
         try {
             return result.get();
@@ -108,7 +108,7 @@ public final class TallyRunner {
             String reason = cause instanceof MalformedRecordException malformed
                     ? malformed.getMessage()     // already says which line and why
                     : cause.toString();
-            throw new TallyFailedException(f + ": " + reason, cause);
+            throw new TallyFailedException(logFile + ": " + reason, cause);
         }
     }
 }

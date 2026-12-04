@@ -23,33 +23,34 @@ final class DataGenerator {
 
     static void generate() throws IOException {
         Files.createDirectories(BatchTally.DATA);
-        try (DirectoryStream<Path> ds = Files.newDirectoryStream(BatchTally.DATA, "*.log")) {
-            for (Path p : ds) Files.delete(p);
+        try (DirectoryStream<Path> oldLogs = Files.newDirectoryStream(BatchTally.DATA, "*.log")) {
+            for (Path oldLog : oldLogs) Files.delete(oldLog);
         }
-        Random rnd = new Random(42);
-        long expectedGrand = 0, expectedScalar = 0;
-        Set<String> expectedWarnings = new HashSet<>();
-        for (int i = 0; i < FILES; i++) {
-            StringBuilder sb = new StringBuilder();
-            String lineId = "LINE_" + (char) ('A' + (i % 3));
-            int shift = i / 3 + 1;
-            for (int j = 0; j < RECORDS_PER_FILE; j++) {
-                String runId = lineId + "-S" + shift + "-" + (j + 1);
-                long cases = 40 + rnd.nextInt(121);
-                if (rnd.nextInt(12) == 0) {
-                    sb.append(lineId).append(',').append(runId).append(",QUALITY_HOLD,").append(cases).append('\n');
-                    expectedScalar += cases;
-                    expectedWarnings.add("Held: " + cases + " cases on " + lineId + ", run " + runId);
+        Random random = new Random(42);
+        long expectedGrand = 0;
+        long expectedHeldCases = 0;
+        Set<String> expectedHeldRunNotes = new HashSet<>();
+        for (int fileIndex = 0; fileIndex < FILES; fileIndex++) {
+            StringBuilder log = new StringBuilder();
+            String lineId = "LINE_" + (char) ('A' + (fileIndex % 3));
+            int shift = fileIndex / 3 + 1;
+            for (int recordIndex = 0; recordIndex < RECORDS_PER_FILE; recordIndex++) {
+                String runId = lineId + "-S" + shift + "-" + (recordIndex + 1);
+                long cases = 40 + random.nextInt(121);
+                if (random.nextInt(12) == 0) {
+                    log.append(lineId).append(',').append(runId).append(",QUALITY_HOLD,").append(cases).append('\n');
+                    expectedHeldCases += cases;
+                    expectedHeldRunNotes.add("Held: " + cases + " cases on " + lineId + ", run " + runId);
                 } else {
-                    sb.append(lineId).append(',').append(runId).append(",STANDARD,").append(cases).append('\n');
+                    log.append(lineId).append(',').append(runId).append(",STANDARD,").append(cases).append('\n');
                     expectedGrand += cases;
                 }
             }
-            Files.writeString(BatchTally.DATA.resolve(String.format("%s_shift%02d.log", lineId, shift)), sb.toString());
+            Files.writeString(BatchTally.DATA.resolve(String.format("%s_shift%02d.log", lineId, shift)), log.toString());
         }
         Files.writeString(BatchTally.DATA.resolve("EXPECTED.txt"),
-                expectedGrand + "," + expectedScalar + "," + expectedWarnings.size() + "\n");
+                expectedGrand + "," + expectedHeldCases + "," + expectedHeldRunNotes.size() + "\n");
         System.out.println("Generated " + FILES + " files. Expected: grand total " + expectedGrand
-                + ", held cases " + expectedScalar + ", " + expectedWarnings.size() + " held-run notes.");
+                + ", held cases " + expectedHeldCases + ", " + expectedHeldRunNotes.size() + " held-run notes.");
     }
 }

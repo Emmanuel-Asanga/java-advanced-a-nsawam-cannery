@@ -47,11 +47,11 @@ public final class LogFiles {
     }
 
     static List<Path> listData(Path dir) throws IOException {
-        List<Path> out = new ArrayList<>();
-        try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.log")) {
-            for (Path p : ds) out.add(p);
+        List<Path> logFiles = new ArrayList<>();
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(dir, "*.log")) {
+            for (Path logFile : entries) logFiles.add(logFile);
         }
-        out.sort(Comparator.naturalOrder());
-        return out;
+        logFiles.sort(Comparator.naturalOrder());
+        return logFiles;
     }
 }

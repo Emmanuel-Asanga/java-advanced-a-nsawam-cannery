@@ -50,6 +50,6 @@ public final class BatchTally {
     }
 
     static void runOnce() throws TallyFailedException, InterruptedException {
-        System.out.print(ReportFormatter.formatReport(tally(8)));
+        System.out.print(ReportFormatter.format(tally(8)));
     }
 }

@@ -63,7 +63,7 @@ class BatchTallyConcurrencyTest {
                 + "Held cases: 73815 (740 held runs)" + nl
                 + "Grand shippable total: 822257" + nl;
 
-        assertEquals(expected, ReportFormatter.formatReport(TallyRunner.tally(DATA, 8, DEADLINE)));
+        assertEquals(expected, ReportFormatter.format(TallyRunner.tally(DATA, 8, DEADLINE)));
     }
 
     @Test

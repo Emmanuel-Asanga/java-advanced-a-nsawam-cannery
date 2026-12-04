@@ -10,7 +10,7 @@ public final class ReportFormatter {
 
     // The report exactly as the original printed it, line by line with println, so the
     // platform line separator is kept (\r\n on Windows).
-    public static String formatReport(TallyResult result) {
+    public static String format(TallyResult result) {
         String nl = System.lineSeparator();
         StringBuilder out = new StringBuilder("Shippable cases per line:").append(nl);
         result.shippableByLine().forEach((line, cases) ->
