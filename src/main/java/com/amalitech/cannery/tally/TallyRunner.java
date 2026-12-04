@@ -55,12 +55,7 @@ public final class TallyRunner {
     // Keeps no state between calls, so it is safe to call again, or from several threads.
     public static TallyResult tally(Path dataDir, int threads, Duration deadline)
             throws TallyFailedException, InterruptedException {
-        List<Path> files;
-        try {
-            files = LogFiles.listData(dataDir);
-        } catch (IOException e) {
-            throw new TallyFailedException("could not list " + dataDir + ": " + e, e);
-        }
+        List<Path> files = listLogFiles(dataDir);
         // Callable (not Runnable) so that a task's exception, checked or not, comes back
         // to this thread through its Future instead of being lost.
         // Each task returns its file's partial result.
@@ -75,9 +70,24 @@ public final class TallyRunner {
         try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
             results = pool.invokeAll(tasks, deadline.toNanos(), TimeUnit.NANOSECONDS);
         }
-        // Merge on this thread, in file order (invokeAll returns futures in task order).
-        // Future.get() happens-after everything its task did, so each partial result is
-        // fully visible here without locks; merging in file order fixes the note order.
+        return mergeInFileOrder(files, results, deadline);
+    }
+
+    private static List<Path> listLogFiles(Path dataDir) throws TallyFailedException {
+        try {
+            return LogFiles.listData(dataDir);
+        } catch (IOException e) {
+            throw new TallyFailedException("could not list " + dataDir + ": " + e, e);
+        }
+    }
+
+    // Merge on this thread, in file order (invokeAll returns futures in task order).
+    // Future.get() happens-after everything its task did, so each partial result is
+    // fully visible here without locks; merging in file order fixes the note order.
+    // Every failed file is reported: the first is thrown, the others are suppressed in it.
+    private static TallyResult mergeInFileOrder(List<Path> files, List<Future<TallyResult>> results,
+                                                Duration deadline)
+            throws TallyFailedException, InterruptedException {
         TallyResult total = TallyResult.EMPTY;
         TallyFailedException failure = null;
         for (int i = 0; i < results.size(); i++) {
