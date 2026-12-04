@@ -1,0 +1,65 @@
+# Stage 5 (F7 + readiness for rework): sealed record types, exhaustive switch, strict parser
+# New: sealed interface ProductionRecord permits Standard, QualityHold (records);
+# FileTally.accept(ProductionRecord) holds every accounting rule in one pattern switch with no
+# default; parseLine(text, file, lineNumber) is the only code that knows the format and throws
+# MalformedRecordException (file, line, reason, cause) for a blank line, a field count other
+# than 4, a non-numeric count or an unknown type token.
+#
+# Environment: Linux container, OpenJDK 21.0.13, `javac --release 21`, 2 logical CPUs.
+#
+# Prediction: stress identical to stage 4 (0 wrong, exit 0); report byte-identical; tests pass.
+
+## stress 200 16, 5 invocations
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+
+## thread sweep, stress 200 T
+--- 200 runs on 1 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 2 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 4 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 8 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 32 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 64 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+
+## Report unchanged
+`run` (8 threads): 30 of 30 invocations byte-identical to the original program forced to 1 thread
+(md5 f6cc3219d3a3bb66ac01d0f224f48128), exit 0.
+
+## End to end on deliberately bad data folders (stage 4 = before, stage 5 = after), `run`
+REWORK line (LINE_B_shift01.log line 2):
+  stage 4: report printed, LINE_B 7, total 107 -- the 12 REWORK cases silently ignored; exit 0
+  stage 5: Tally failed, no report printed: data/LINE_B_shift01.log: line 2: unknown record type "REWORK"; exit 1
+Blank line (line 2):
+  stage 4: ... java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1; exit 1
+  stage 5: Tally failed, no report printed: data/LINE_B_shift01.log: line 2: blank line; exit 1
+5 fields (line 1):
+  stage 4: report printed, extra field silently ignored; exit 0
+  stage 5: Tally failed, no report printed: data/LINE_B_shift01.log: line 1: expected 4 comma-separated fields but found 5; exit 1
+
+## Compiler guard (throwaway copies, not committed)
+Rework added to the permits list, no case written in FileTally.accept:
+  error: the switch statement does not cover all possible input values   (javac --release 21)
+Same, but with a `default -> { }` branch added:
+  compiles with no error -- which is why "no default on a switch over ProductionRecord" is a review rule.
+
+## stress on the diagnosis machine (Windows 11), PowerShell, 2026-12-04 ~13:18Z
+# Built with `javac --release 21 -d target/classes src/main/java/BatchTally.java`.
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+
+## JUnit run on the diagnosis machine (Windows 11), `mvn test`, 2026-12-04 13:01Z:
+  Tests run: 42, Failures: 0, Errors: 0, Skipped: 0 -- BUILD SUCCESS
+
+## Tests (JUnit sources run here against a throwaway JUnit-API stand-in)
+Tests run: 42, Failures: 0
+  existing 27 (updated: FileTally.accept instead of addStandard/addQualityHold; a malformed line now
+               surfaces as MalformedRecordException with the NumberFormatException as its cause)
+  ProductionRecordParserTest 15 (both tokens; note text; permitted-subclass coverage; 9 malformed
+               inputs incl. whitespace-only, trailing comma, \r, REWORK, lower-case token, each
+               carrying file + line; cause kept; REWORK fails the run with file:line and all readers
+               closed; an empty file contributes nothing)
+
+## Behaviour deliberately kept as the original (business decision, not changed here)
+Negative counts ("-5") and empty line/run-ID fields are still accepted, as before.

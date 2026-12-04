@@ -26,9 +26,9 @@ class TallyAccountingTest {
     void standardAddsToItsLine() {
         BatchTally.FileTally tally = new BatchTally.FileTally();
 
-        tally.addStandard("LINE_A", 100);
-        tally.addStandard("LINE_A", 25);
-        tally.addStandard("LINE_B", 7);
+        tally.accept(new BatchTally.Standard("LINE_A", "LINE_A-S1-1", 100));
+        tally.accept(new BatchTally.Standard("LINE_A", "LINE_A-S1-3", 25));
+        tally.accept(new BatchTally.Standard("LINE_B", "LINE_B-S1-1", 7));
 
         BatchTally.TallyResult result = tally.toResult();
         assertEquals(Map.of("LINE_A", 125L, "LINE_B", 7L), result.shippableByLine());
@@ -41,9 +41,9 @@ class TallyAccountingTest {
     void qualityHoldIsCountedApart() {
         BatchTally.FileTally tally = new BatchTally.FileTally();
 
-        tally.addQualityHold("LINE_A", "LINE_A-S1-2", 40);
-        tally.addQualityHold("LINE_A", "LINE_A-S1-2", 40);   // exact duplicate note
-        tally.addQualityHold("LINE_A", "LINE_A-S1-2", 41);   // differs only in count
+        tally.accept(new BatchTally.QualityHold("LINE_A", "LINE_A-S1-2", 40));
+        tally.accept(new BatchTally.QualityHold("LINE_A", "LINE_A-S1-2", 40));   // exact duplicate note
+        tally.accept(new BatchTally.QualityHold("LINE_A", "LINE_A-S1-2", 41));   // differs only in count
 
         BatchTally.TallyResult result = tally.toResult();
         assertEquals(121L, result.heldCases());

@@ -50,8 +50,10 @@ class BatchTallyFailureReportingTest {
         BatchTally.TallyFailedException failure = assertThrows(BatchTally.TallyFailedException.class,
                 () -> BatchTally.tally(dataDir, 2, GENEROUS_DEADLINE));
 
-        assertTrue(failure.getMessage().contains("LINE_B_shift01.log"), failure.getMessage());
-        assertInstanceOf(NumberFormatException.class, failure.getCause());
+        assertTrue(failure.getMessage().contains("LINE_B_shift01.log: line 1:"), failure.getMessage());
+        BatchTally.MalformedRecordException malformed =
+                assertInstanceOf(BatchTally.MalformedRecordException.class, failure.getCause());
+        assertInstanceOf(NumberFormatException.class, malformed.getCause());
         assertEquals(2, BatchTally.READERS_OPENED.get() - openedBefore, "readers opened");
         assertEquals(2, BatchTally.READERS_CLOSED.get() - closedBefore, "readers closed");
     }

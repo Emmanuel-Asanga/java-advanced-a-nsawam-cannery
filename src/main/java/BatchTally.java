@@ -54,27 +54,53 @@ public class BatchTally {
 
     // Read one log file into a tally of its own and return it frozen.
     // Runs inside one task: the FileTally is never seen by any other thread.
-    // An IOException propagates and fails the run.
-    static TallyResult tallyFile(Path f) throws IOException {
+    // An unreadable file or a malformed line propagates and fails the run.
+    static TallyResult tallyFile(Path f) throws IOException, MalformedRecordException {
         FileTally fileTally = new FileTally();
         // try-with-resources: the reader is closed on every exit from this block,
         // including an exception thrown while a line is being processed.
         try (BufferedReader r = openLog(f)) {
-            String line;
-            while ((line = r.readLine()) != null) {
-                String[] p = line.split(",");
-                String key = p[0];
-                String id = p[1];
-                String type = p[2];
-                long value = Long.parseLong(p[3]);
-                if (type.equals("STANDARD")) {
-                    fileTally.addStandard(key, value);
-                } else if (type.equals("QUALITY_HOLD")) {
-                    fileTally.addQualityHold(key, id, value);
-                }
+            String text;
+            int lineNumber = 0;
+            while ((text = r.readLine()) != null) {
+                lineNumber++;
+                fileTally.accept(parseLine(text, f, lineNumber));
             }
         }
         return fileTally.toResult();
+    }
+
+    // The only code that knows the log line format: line,runId,TYPE,cases.
+    // Anything else is rejected rather than guessed at, so data the code does not
+    // understand (e.g. a new REWORK type) can never be dropped silently.
+    static ProductionRecord parseLine(String text, Path file, int lineNumber) throws MalformedRecordException {
+        if (text.isBlank()) {
+            throw new MalformedRecordException(file, lineNumber, "blank line", null);
+        }
+        // limit -1 keeps trailing empty fields, so "a,b,STANDARD,10," counts as 5 fields.
+        String[] fields = text.split(",", -1);
+        if (fields.length != 4) {
+            throw new MalformedRecordException(file, lineNumber,
+                    "expected 4 comma-separated fields but found " + fields.length, null);
+        }
+        String line = fields[0];
+        String runId = fields[1];
+        String type = fields[2];
+        long cases;
+        try {
+            cases = Long.parseLong(fields[3]);
+        } catch (NumberFormatException e) {
+            throw new MalformedRecordException(file, lineNumber,
+                    "case count is not a whole number: \"" + fields[3] + "\"", e);
+        }
+        // A switch on a String cannot be exhaustive, so unknown tokens are rejected here
+        // and the record-type coverage test checks that every permitted type has a token.
+        return switch (type) {
+            case "STANDARD" -> new Standard(line, runId, cases);
+            case "QUALITY_HOLD" -> new QualityHold(line, runId, cases);
+            default -> throw new MalformedRecordException(file, lineNumber,
+                    "unknown record type \"" + type + "\"", null);
+        };
     }
 
     static TallyResult tally(int threads) throws TallyFailedException, InterruptedException {
@@ -136,7 +162,10 @@ public class BatchTally {
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
             if (cause instanceof Error error) throw error;   // e.g. OutOfMemoryError: not a data problem
-            throw new TallyFailedException(f + ": " + cause, cause);
+            String reason = cause instanceof MalformedRecordException malformed
+                    ? malformed.getMessage()     // already says which line and why
+                    : cause.toString();
+            throw new TallyFailedException(f + ": " + reason, cause);
         }
     }
 
@@ -254,6 +283,31 @@ public class BatchTally {
         if (wrong > 0 || failed > 0) System.exit(1);
     }
 
+    // ---------------------------------------------------------------- record types
+    /**
+     * One line of a shift log. Sealed: these are the only kinds, and the compiler knows it.
+     *
+     * <p>To add a kind (e.g. Rework): add a record to {@code permits}; FileTally.accept then
+     * stops compiling until its accounting rule is written. Map its token in parseLine and
+     * add a sample line to the record-type coverage test. Review rule: no {@code default}
+     * in a switch over ProductionRecord, or the compiler can no longer catch a missing kind.
+     */
+    sealed interface ProductionRecord permits Standard, QualityHold {
+        String line();
+        String runId();
+        long cases();
+    }
+
+    /** Shippable cases produced by a run. */
+    record Standard(String line, String runId, long cases) implements ProductionRecord {}
+
+    /** Cases put on quality hold: counted apart, and noted for the morning shift. */
+    record QualityHold(String line, String runId, long cases) implements ProductionRecord {
+        String note() {
+            return "Held: " + cases + " cases on " + line + ", run " + runId;
+        }
+    }
+
     // ---------------------------------------------------------------- tally types
     /**
      * The tally of one log file while it is being read. Mutable, but thread-confined:
@@ -264,14 +318,16 @@ public class BatchTally {
         private long heldCases;
         private final SequencedSet<String> heldRunNotes = new LinkedHashSet<>();
 
-        void addStandard(String line, long cases) {
-            shippableByLine.merge(line, cases, Long::sum);
-        }
-
-        // One note per distinct text, as before.
-        void addQualityHold(String line, String runId, long cases) {
-            heldCases += cases;
-            heldRunNotes.add("Held: " + cases + " cases on " + line + ", run " + runId);
+        // All accounting rules live here. No default: a new ProductionRecord kind is a
+        // compile error until its rule is written.
+        void accept(ProductionRecord productionRecord) {
+            switch (productionRecord) {
+                case Standard standard -> shippableByLine.merge(standard.line(), standard.cases(), Long::sum);
+                case QualityHold hold -> {
+                    heldCases += hold.cases();
+                    heldRunNotes.add(hold.note());   // one note per distinct text, as before
+                }
+            }
         }
 
         TallyResult toResult() {
@@ -311,6 +367,27 @@ public class BatchTally {
     }
 
     // ---------------------------------------------------------------- failures
+    /** A log line that does not follow the format. Names the file and the line. */
+    static final class MalformedRecordException extends Exception {
+        private static final long serialVersionUID = 1L;
+        private final String file;
+        private final int lineNumber;
+
+        MalformedRecordException(Path file, int lineNumber, String reason, Throwable cause) {
+            super("line " + lineNumber + ": " + reason, cause);
+            this.file = file.toString();
+            this.lineNumber = lineNumber;
+        }
+
+        String file() {
+            return file;
+        }
+
+        int lineNumber() {
+            return lineNumber;
+        }
+    }
+
     /** A tally() run failed: a log could not be read or processed, or the deadline passed. */
     static final class TallyFailedException extends Exception {
         private static final long serialVersionUID = 1L;

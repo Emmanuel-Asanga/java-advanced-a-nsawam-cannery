@@ -27,7 +27,7 @@ class BatchTallyReaderLifecycleTest {
 
     @Test
     @DisplayName("reader is closed after a valid file is read to the end")
-    void closesReaderAfterReadingValidFile() throws IOException {
+    void closesReaderAfterReadingValidFile() throws Exception {
         Path log = writeLog("valid.log", """
                 LINE_A,LINE_A-S1-1,STANDARD,100
                 LINE_A,LINE_A-S1-2,QUALITY_HOLD,40
@@ -48,9 +48,9 @@ class BatchTallyReaderLifecycleTest {
 
     @ParameterizedTest(name = "bad line \"{0}\"")
     @ValueSource(strings = {
-            "LINE_A,LINE_A-S1-2,STANDARD,not-a-number",  // NumberFormatException
-            "",                                           // blank line: ArrayIndexOutOfBoundsException
-            "LINE_A,LINE_A-S1-2,STANDARD"                 // too few fields: ArrayIndexOutOfBoundsException
+            "LINE_A,LINE_A-S1-2,STANDARD,not-a-number",  // non-numeric count
+            "",                                           // blank line
+            "LINE_A,LINE_A-S1-2,STANDARD"                 // too few fields
     })
     @DisplayName("reader is closed when a line stops processing with an exception")
     void closesReaderWhenProcessingThrows(String badLine) throws IOException {
@@ -59,9 +59,8 @@ class BatchTallyReaderLifecycleTest {
         int openedBefore = BatchTally.READERS_OPENED.get();
         int closedBefore = BatchTally.READERS_CLOSED.get();
 
-        // Today a bad line ends the task with an unchecked exception; stage 5 turns
-        // this into a dedicated MalformedRecordException. This test is about the reader.
-        assertThrows(RuntimeException.class, () -> BatchTally.tallyFile(log));
+        // A bad line is rejected by the parser; this test is about the reader.
+        assertThrows(BatchTally.MalformedRecordException.class, () -> BatchTally.tallyFile(log));
 
         assertEquals(1, BatchTally.READERS_OPENED.get() - openedBefore, "readers opened");
         assertEquals(1, BatchTally.READERS_CLOSED.get() - closedBefore, "readers closed");
