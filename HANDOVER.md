@@ -317,7 +317,7 @@ that, and proves it did not change the job's behaviour.
   - Characterisation tests pin the business rules that were deliberately left open (negative
     counts, empty fields), so changing them takes a decision.
   - Parser tests check the exact reason given to the operator, not only that a line is rejected.
-- **Evidence that the tests can fail.** One bug was planted per test class, 13 in all. 12 were
+- **Evidence that the tests can fail.** At least one bug was planted per test class, 14 in all. 13 were
   caught, and the one that cannot fail on Windows is explained (`TESTING.md` §3).
 - **A build that keeps the quality.** `-Xlint:all -Werror` fails the build on any compiler
   warning. JaCoCo reports coverage: 98.6% of lines and 84.2% of branches, with every uncovered
