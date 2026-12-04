@@ -26,21 +26,24 @@ public final class BatchTally {
     }
 
     public static void main(String[] args) throws IOException, InterruptedException {
+        int exitCode = execute(args, DEFAULT_DATA_DIR);
+        // The only System.exit in the program. A successful command ends normally, as before.
+        if (exitCode != ExitCodes.OK) System.exit(exitCode);
+    }
+
+    // Runs one command and returns its exit code instead of exiting, so it can be tested.
+    static int execute(String[] args, Path dataDir) throws IOException, InterruptedException {
         String command = args.length > 0 ? args[0] : "run";
-        switch (command) {
-            case "generate" -> DataGenerator.generate(DEFAULT_DATA_DIR);
-            case "stress" -> StressHarness.stress(DEFAULT_DATA_DIR,
+        return switch (command) {
+            case "generate" -> {
+                DataGenerator.generate(dataDir);
+                yield ExitCodes.OK;
+            }
+            case "stress" -> StressHarness.stress(dataDir,
                     args.length > 1 ? Integer.parseInt(args[1]) : DEFAULT_STRESS_RUNS,
                     args.length > 2 ? Integer.parseInt(args[2]) : DEFAULT_STRESS_THREADS);
-            default -> {
-                try {
-                    runOnce(DEFAULT_DATA_DIR);
-                } catch (TallyFailedException e) {
-                    reportFailure(e);
-                    System.exit(1);
-                }
-            }
-        }
+            default -> runOnce(dataDir);
+        };
     }
 
     // A failed run prints no report, only the reason, on stderr.
@@ -51,7 +54,15 @@ public final class BatchTally {
         }
     }
 
-    static void runOnce(Path dataDir) throws TallyFailedException, InterruptedException {
-        System.out.print(ReportFormatter.format(TallyRunner.tally(dataDir, PRODUCTION_THREADS, TallyRunner.RUN_DEADLINE)));
+    // Prints the report and returns OK, or prints only the reason and returns FAILED.
+    static int runOnce(Path dataDir) throws InterruptedException {
+        try {
+            System.out.print(ReportFormatter.format(
+                    TallyRunner.tally(dataDir, PRODUCTION_THREADS, TallyRunner.RUN_DEADLINE)));
+            return ExitCodes.OK;
+        } catch (TallyFailedException e) {
+            reportFailure(e);
+            return ExitCodes.FAILED;
+        }
     }
 }

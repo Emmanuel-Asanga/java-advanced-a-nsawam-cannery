@@ -22,7 +22,7 @@ final class StressHarness {
     private StressHarness() {
     }
 
-    static void stress(Path dataDir, int runs, int threads) throws IOException, InterruptedException {
+    static int stress(Path dataDir, int runs, int threads) throws IOException, InterruptedException {
         ExpectedTotals expected = ExpectedTotals.read(dataDir);
         AtomicInteger crashedWorkers = new AtomicInteger();
         // From stage 3, task exceptions are captured in Futures, so this handler no longer
@@ -65,7 +65,7 @@ final class StressHarness {
         System.out.println("--- log readers opened: " + LogFiles.readersOpened()
                 + ", closed: " + LogFiles.readersClosed());
         System.out.println("--- runs where the tally failed: " + failedRuns);
-        // A non-zero exit lets scripts and CI notice a bad result (O6: was always 0).
-        if (wrongRuns > 0 || failedRuns > 0) System.exit(1);
+        // A non-zero exit code lets scripts and CI notice a bad result (O6: was always 0).
+        return wrongRuns > 0 || failedRuns > 0 ? ExitCodes.FAILED : ExitCodes.OK;
     }
 }
