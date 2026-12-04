@@ -24,6 +24,19 @@
     <build>
         <finalName>nsawam-cannery</finalName>
         <plugins>
+            <!-- Every javac warning is enabled and treated as an error, for main and test code.
+                 The code compiles with no warnings today; this keeps it that way. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.16.0</version>
+                <configuration>
+                    <compilerArgs>
+                        <arg>-Xlint:all</arg>
+                        <arg>-Werror</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
             <!-- Pinned so the JUnit 5 platform is detected regardless of the Maven default. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
