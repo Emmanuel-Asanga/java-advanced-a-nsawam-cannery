@@ -7,3 +7,6 @@ target/
 .project
 .settings/
 .DS_Store
+.claude/
+skills-lock.json
+.agents/
