@@ -18,7 +18,10 @@ public class BatchTally {
     // Shared tallies. These are final, so they are safe to share... right?
     final Map<String, Long> totals = new HashMap<>();   // shippable cases per production line
     long heldCases = 0;                                   // quality-hold cases, counted apart
-    final List<String> warnings = new ArrayList<>();     // one note per held run, for the morning shift
+    // TEMPORARY (stage 2 isolation experiment, replaced by per-task tallies in stage 4):
+    // a Set expresses "one note per distinct message", and the synchronized wrapper
+    // makes each add() a single atomic step, so there is no iterate-while-adding.
+    final Set<String> warnings = Collections.synchronizedSet(new LinkedHashSet<>()); // one note per held run, for the morning shift
 
     // Counts every log reader opened and closed. The stress mode reports them.
     static final AtomicInteger READERS_OPENED = new AtomicInteger();
@@ -58,12 +61,9 @@ public class BatchTally {
         }
     }
 
+    // Same rule as before: a note is a duplicate only if its text is equal.
     void addWarning(String msg) {
-        boolean seen = false;
-        for (String w : warnings) {
-            if (w.equals(msg)) { seen = true; break; }
-        }
-        if (!seen) warnings.add(msg);
+        warnings.add(msg);
     }
 
     long tally(int threads) throws Exception {
