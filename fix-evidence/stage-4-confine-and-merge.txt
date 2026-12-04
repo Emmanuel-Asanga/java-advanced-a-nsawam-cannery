@@ -1,0 +1,114 @@
+# Stage 4 (F3/F4/F8 -> O2, O3): confine, then merge
+# Shared fields totals/heldCases/warnings (and stage 2's temporary set) removed. Each task
+# tallies one file into its own FileTally and returns an immutable TallyResult; the calling
+# thread merges the partials in file order after Future.get(). tally() is static and keeps
+# no state. formatReport builds the original report with System.lineSeparator().
+#
+# Environment: Linux container, OpenJDK 21.0.13, `javac --release 21`, 2 logical CPUs.
+# NOT the diagnosis machine: compare within this environment only.
+#
+# Prediction (DESIGN-PROPOSAL.md section 11): 0 wrong runs at every thread count 1-64,
+# stress exits 0, readers opened = closed.
+
+## BEFORE (stage 3 code, 4f94ee7): stress 200 16, 5 invocations
+--- 200 runs on 16 threads: 192 wrong, 0 with a crashed worker, 8 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+--- 200 runs on 16 threads: 187 wrong, 0 with a crashed worker, 13 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+--- 200 runs on 16 threads: 187 wrong, 0 with a crashed worker, 13 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+--- 200 runs on 16 threads: 190 wrong, 0 with a crashed worker, 10 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+--- 200 runs on 16 threads: 190 wrong, 0 with a crashed worker, 10 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+
+## AFTER (stage 4): stress 200 16, 5 invocations
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+
+## AFTER (stage 4): thread sweep, stress 200 T, 3 repeats each (as diagnosis Step 5A)
+--- 200 runs on 1 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 1 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 1 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 2 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 2 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 2 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 4 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 4 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 4 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 8 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 8 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 8 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 32 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 32 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 32 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 64 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 64 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 64 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+
+## AFTER (stage 4): stress 3000 16 (as diagnosis Step 6, default heap)
+--- 3000 runs on 16 threads: 0 wrong, 0 with a crashed worker, 3000 correct --- log readers opened: 450000, closed: 450000 --- runs where the tally failed: 0  exit=0
+
+## Totals
+stage 3: 946 of 1,000 runs wrong at 16 threads (stress exit 1)
+stage 4: 0 of 7,600 runs wrong (1,000 at 16 threads + 3,600 in the 1-64 sweep + 3,000 at 16 threads);
+         0 failed; readers closed = opened in every invocation; exit 0 in every invocation.
+
+## The HashMap structural race seen in stage 3 (2-file folder, keys LINE_A and LINE_B)
+stage 3: stress 2000 2 -> 6 wrong; stress 2000 8 -> 4 wrong
+stage 4: stress 2000 2 -> 0 wrong; stress 2000 8 -> 0 wrong
+
+## Report unchanged (golden)
+Original program (baseline-original) with runOnce forced to 1 thread vs stage 4 `run` (8 threads):
+30 of 30 invocations byte-identical (md5 f6cc3219d3a3bb66ac01d0f224f48128), exit 0:
+  Shippable cases per line:
+    LINE_A: 272569
+    LINE_B: 275978
+    LINE_C: 273710
+  Held cases: 73815 (740 held runs)
+  Grand shippable total: 822257
+These equal the ground truth recomputed from data/ in DIAGNOSIS.md section 1.2.
+
+## Diagnosis machine (Windows 11, 8 logical CPUs), 2026-12-04 ~12:48Z
+# Built with `javac --release 21 -d target/classes src/main/java/BatchTally.java` on the local JDK
+# (diagnosis recorded Microsoft OpenJDK 25.0.5). Run from PowerShell; exit code from $LASTEXITCODE.
+stress (default 200 16):
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+stress 200 T, one invocation each:
+--- 200 runs on 1 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 2 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 4 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 8 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 32 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 64 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+run:
+  Shippable cases per line:
+    LINE_A: 272569
+    LINE_B: 275978
+    LINE_C: 273710
+  Held cases: 73815 (740 held runs)
+  Grand shippable total: 822257
+  exit=0
+Compare: the diagnosis (same machine, original code) had 10,633 of 10,633 multi-threaded runs wrong
+and exit 0 in 29/29 invocations. These 1,600 runs (1,400 multi-threaded) are 0 wrong. This is one
+invocation per thread count; the full diagnosis-scale comparison (Steps 4, 5A, 5B, 6) is stage 6.
+
+## JUnit run on the diagnosis machine (Windows 11), `mvn test`, 2026-12-04 12:42Z:
+  Tests run: 27, Failures: 0, Errors: 0, Skipped: 0 -- BUILD SUCCESS
+
+## Tests (JUnit 5 sources run here against a throwaway JUnit-API stand-in; Maven Central unreachable)
+stage 4 code: Tests run: 27, Failures: 0
+  BatchTallyReaderLifecycleTest   4  (stage 1, adapted to tallyFile)
+  BatchTallyFailureReportingTest  5  (stage 3, adapted to the static tally / TallyResult)
+  TallyAccountingTest             9  (new: FileTally rules, merge identity/associativity/commutativity,
+                                      immutability, defensive copy, sorted lines) - no threads
+  BatchTallyConcurrencyTest       9  (new: 7 thread counts x 20 runs vs EXPECTED.txt and the 1-thread
+                                      result incl. note order; golden report; concurrent tally() calls)
+  BatchTallyHeldRunNotesTest      removed: it tested stage 2's temporary set, which no longer exists.
+Red on old code: the new tests target the new API, so they do not compile against stage 3; the
+behaviour they check fails there in 946 of 1,000 stress runs.
+Do the tests prove anything? Deliberate bugs planted in throwaway copies of stage 4 (not committed):
+  no defensive copies in TallyResult       -> 3 failures
+  merge overwrites instead of summing      -> 10 failures
+  one FileTally shared by all tasks        -> 10 failures
+  notes kept in a HashSet (order lost)     -> 1 failure
+Every planted bug was caught.

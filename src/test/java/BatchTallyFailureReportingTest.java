@@ -27,19 +27,16 @@ class BatchTallyFailureReportingTest {
     Path dataDir;
 
     @Test
-    @DisplayName("a valid folder gives the same totals as before (1 thread)")
+    @DisplayName("a valid folder gives the same totals as before")
     void validFolderGivesCorrectTotals() throws Exception {
         writeLog("LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100\nLINE_A,LINE_A-S1-2,QUALITY_HOLD,40\n");
         writeLog("LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,7\n");
-        BatchTally job = new BatchTally();
+        BatchTally.TallyResult result = BatchTally.tally(dataDir, 4, GENEROUS_DEADLINE);
 
-        // One thread: the shared totals are still racy until stage 4.
-        long grand = job.tally(dataDir, 1, GENEROUS_DEADLINE);
-
-        assertEquals(107L, grand);
-        assertEquals(Map.of("LINE_A", 100L, "LINE_B", 7L), job.totals);
-        assertEquals(40L, job.heldCases);
-        assertEquals(1, job.warnings.size());
+        assertEquals(107L, result.grandTotal());
+        assertEquals(Map.of("LINE_A", 100L, "LINE_B", 7L), result.shippableByLine());
+        assertEquals(40L, result.heldCases());
+        assertEquals(1, result.heldRunNotes().size());
     }
 
     @Test
@@ -51,7 +48,7 @@ class BatchTallyFailureReportingTest {
         int closedBefore = BatchTally.READERS_CLOSED.get();
 
         BatchTally.TallyFailedException failure = assertThrows(BatchTally.TallyFailedException.class,
-                () -> new BatchTally().tally(dataDir, 2, GENEROUS_DEADLINE));
+                () -> BatchTally.tally(dataDir, 2, GENEROUS_DEADLINE));
 
         assertTrue(failure.getMessage().contains("LINE_B_shift01.log"), failure.getMessage());
         assertInstanceOf(NumberFormatException.class, failure.getCause());
@@ -67,7 +64,7 @@ class BatchTallyFailureReportingTest {
         Files.createDirectory(dataDir.resolve("LINE_B_shift01.log"));
 
         BatchTally.TallyFailedException failure = assertThrows(BatchTally.TallyFailedException.class,
-                () -> new BatchTally().tally(dataDir, 2, GENEROUS_DEADLINE));
+                () -> BatchTally.tally(dataDir, 2, GENEROUS_DEADLINE));
 
         assertTrue(failure.getMessage().contains("LINE_B_shift01.log"), failure.getMessage());
         assertInstanceOf(IOException.class, failure.getCause());
@@ -81,7 +78,7 @@ class BatchTallyFailureReportingTest {
         writeLog("LINE_C_shift01.log", "LINE_C,LINE_C-S1-1,STANDARD,bad\n");
 
         BatchTally.TallyFailedException failure = assertThrows(BatchTally.TallyFailedException.class,
-                () -> new BatchTally().tally(dataDir, 2, GENEROUS_DEADLINE));
+                () -> BatchTally.tally(dataDir, 2, GENEROUS_DEADLINE));
 
         // Futures are checked in file order, so the first file is the one thrown.
         assertTrue(failure.getMessage().contains("LINE_A_shift01.log"), failure.getMessage());
@@ -101,7 +98,7 @@ class BatchTallyFailureReportingTest {
         }
 
         BatchTally.TallyFailedException failure = assertThrows(BatchTally.TallyFailedException.class,
-                () -> new BatchTally().tally(dataDir, 1, Duration.ZERO));
+                () -> BatchTally.tally(dataDir, 1, Duration.ZERO));
 
         assertTrue(failure.getMessage().contains("did not finish"), failure.getMessage());
     }

@@ -19,13 +19,9 @@ public class BatchTally {
     // but now enforced: a run that exceeds it fails instead of reporting partial totals.
     static final Duration RUN_DEADLINE = Duration.ofMinutes(1);
 
-    // Shared tallies. These are final, so they are safe to share... right?
-    final Map<String, Long> totals = new HashMap<>();   // shippable cases per production line
-    long heldCases = 0;                                   // quality-hold cases, counted apart
-    // TEMPORARY (stage 2 isolation experiment, replaced by per-task tallies in stage 4):
-    // a Set expresses "one note per distinct message", and the synchronized wrapper
-    // makes each add() a single atomic step, so there is no iterate-while-adding.
-    final Set<String> warnings = Collections.synchronizedSet(new LinkedHashSet<>()); // one note per held run, for the morning shift
+    // No shared tallies. Each file is tallied by one task into its own FileTally, and the
+    // calling thread merges the immutable partial results (see tally). Workers share no
+    // mutable state apart from the reader counters below, which are atomic.
 
     // Counts every log reader opened and closed. The stress mode reports them.
     static final AtomicInteger READERS_OPENED = new AtomicInteger();
@@ -39,7 +35,7 @@ public class BatchTally {
                                     args.length > 2 ? Integer.parseInt(args[2]) : 16);
             default -> {
                 try {
-                    new BatchTally().runOnce();
+                    runOnce();
                 } catch (TallyFailedException e) {
                     reportFailure(e);
                     System.exit(1);
@@ -56,9 +52,11 @@ public class BatchTally {
         }
     }
 
-    // Read one log file and add its records to the shared tallies.
-    // An IOException is no longer printed and swallowed: it propagates and fails the run.
-    void processFile(Path f) throws IOException {
+    // Read one log file into a tally of its own and return it frozen.
+    // Runs inside one task: the FileTally is never seen by any other thread.
+    // An IOException propagates and fails the run.
+    static TallyResult tallyFile(Path f) throws IOException {
+        FileTally fileTally = new FileTally();
         // try-with-resources: the reader is closed on every exit from this block,
         // including an exception thrown while a line is being processed.
         try (BufferedReader r = openLog(f)) {
@@ -70,28 +68,24 @@ public class BatchTally {
                 String type = p[2];
                 long value = Long.parseLong(p[3]);
                 if (type.equals("STANDARD")) {
-                    totals.put(key, totals.getOrDefault(key, 0L) + value);
+                    fileTally.addStandard(key, value);
                 } else if (type.equals("QUALITY_HOLD")) {
-                    heldCases = heldCases + value;
-                    addWarning("Held: " + value + " cases on " + key + ", run " + id);
+                    fileTally.addQualityHold(key, id, value);
                 }
             }
         }
+        return fileTally.toResult();
     }
 
-    // Same rule as before: a note is a duplicate only if its text is equal.
-    void addWarning(String msg) {
-        warnings.add(msg);
-    }
-
-    long tally(int threads) throws TallyFailedException, InterruptedException {
+    static TallyResult tally(int threads) throws TallyFailedException, InterruptedException {
         return tally(DATA, threads, RUN_DEADLINE);
     }
 
     // Runs one task per log file and waits at most `deadline` for all of them.
     // If any task throws or does not finish in time, the whole run fails.
-    long tally(Path dataDir, int threads, Duration deadline) throws TallyFailedException, InterruptedException {
-        totals.clear(); heldCases = 0; warnings.clear();
+    // Keeps no state between calls, so it is safe to call again, or from several threads.
+    static TallyResult tally(Path dataDir, int threads, Duration deadline)
+            throws TallyFailedException, InterruptedException {
         List<Path> files;
         try {
             files = listData(dataDir);
@@ -100,58 +94,67 @@ public class BatchTally {
         }
         // Callable (not Runnable) so that a task's exception, checked or not, comes back
         // to this thread through its Future instead of being lost.
-        List<Callable<Void>> tasks = new ArrayList<>();
+        // Each task returns its file's partial result.
+        List<Callable<TallyResult>> tasks = new ArrayList<>();
         for (Path f : files) {
-            tasks.add(() -> {
-                processFile(f);
-                return null;
-            });
+            tasks.add(() -> tallyFile(f));
         }
-        List<Future<Void>> results;
+        List<Future<TallyResult>> results;
         // ExecutorService is AutoCloseable (Java 19+), so the pool is always shut down.
         // close() waits without a limit, so the deadline is enforced first by invokeAll,
         // which cancels any task still unfinished when time runs out.
         try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
             results = pool.invokeAll(tasks, deadline.toNanos(), TimeUnit.NANOSECONDS);
         }
-        // invokeAll returns the futures in task order, which is file order.
+        // Merge on this thread, in file order (invokeAll returns futures in task order).
+        // Future.get() happens-after everything its task did, so each partial result is
+        // fully visible here without locks; merging in file order fixes the note order.
+        TallyResult total = TallyResult.EMPTY;
         TallyFailedException failure = null;
         for (int i = 0; i < results.size(); i++) {
-            TallyFailedException problem = failureOf(files.get(i), results.get(i), deadline);
-            if (problem == null) continue;
-            if (failure == null) failure = problem;
-            else failure.addSuppressed(problem);
+            try {
+                total = total.merge(resultOf(files.get(i), results.get(i), deadline));
+            } catch (TallyFailedException problem) {
+                if (failure == null) failure = problem;
+                else failure.addSuppressed(problem);
+            }
         }
         if (failure != null) throw failure;
-        long grand = 0;
-        for (long v : totals.values()) grand += v;
-        return grand;
+        return total;
     }
 
-    // The reason the task for file f failed, or null if it completed normally.
+    // The partial result of the task for file f, or the reason it failed.
     // Called only after invokeAll has returned, so every future is already done.
-    static TallyFailedException failureOf(Path f, Future<Void> result, Duration deadline)
-            throws InterruptedException {
+    static TallyResult resultOf(Path f, Future<TallyResult> result, Duration deadline)
+            throws TallyFailedException, InterruptedException {
         if (result.isCancelled()) {
-            return new TallyFailedException(
+            throw new TallyFailedException(
                     f + ": did not finish within the " + deadline.toSeconds() + " s deadline", null);
         }
         try {
-            result.get();
-            return null;
+            return result.get();
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
             if (cause instanceof Error error) throw error;   // e.g. OutOfMemoryError: not a data problem
-            return new TallyFailedException(f + ": " + cause, cause);
+            throw new TallyFailedException(f + ": " + cause, cause);
         }
     }
 
-    void runOnce() throws TallyFailedException, InterruptedException {
-        long grand = tally(8);
-        System.out.println("Shippable cases per line:");
-        new TreeMap<>(totals).forEach((k, v) -> System.out.println("  " + k + ": " + v));
-        System.out.println("Held cases: " + heldCases + " (" + warnings.size() + " held runs)");
-        System.out.println("Grand shippable total: " + grand);
+    static void runOnce() throws TallyFailedException, InterruptedException {
+        System.out.print(formatReport(tally(8)));
+    }
+
+    // The report exactly as the original printed it, line by line with println, so the
+    // platform line separator is kept (\r\n on Windows).
+    static String formatReport(TallyResult result) {
+        String nl = System.lineSeparator();
+        StringBuilder out = new StringBuilder("Shippable cases per line:").append(nl);
+        result.shippableByLine().forEach((line, cases) ->
+                out.append("  ").append(line).append(": ").append(cases).append(nl));
+        out.append("Held cases: ").append(result.heldCases())
+                .append(" (").append(result.heldRunNotes().size()).append(" held runs)").append(nl);
+        out.append("Grand shippable total: ").append(result.grandTotal()).append(nl);
+        return out.toString();
     }
 
     static BufferedReader openLog(Path f) throws IOException {
@@ -221,22 +224,25 @@ public class BatchTally {
         int wrong = 0, crashedRuns = 0, failed = 0, shown = 0;
         for (int i = 0; i < runs; i++) {
             int before = crashedWorkers.get();
-            BatchTally job = new BatchTally();
-            long grand;
+            TallyResult result;
             try {
-                grand = job.tally(threads);
+                result = tally(threads);
             } catch (TallyFailedException ex) {
                 failed++;
                 if (shown++ < 10) System.out.println("run " + i + ": tally failed: " + ex.getMessage());
                 continue;
             }
+            // Same three values and the same comparison as before, read from the result.
+            long grand = result.grandTotal();
+            long heldCases = result.heldCases();
+            int notes = result.heldRunNotes().size();
             boolean crashed = crashedWorkers.get() > before;
-            boolean bad = grand != expGrand || job.heldCases != expScalar || job.warnings.size() != expWarnings;
+            boolean bad = grand != expGrand || heldCases != expScalar || notes != expWarnings;
             if (crashed) crashedRuns++;
             if (bad) wrong++;
             if ((crashed || bad) && shown++ < 10) {
                 System.out.println("run " + i + ": grand " + grand + " (expected " + expGrand + "), held cases "
-                        + job.heldCases + " (expected " + expScalar + "), held-run notes " + job.warnings.size()
+                        + heldCases + " (expected " + expScalar + "), held-run notes " + notes
                         + " (expected " + expWarnings + ")" + (crashed ? ", a worker thread crashed" : ""));
             }
         }
@@ -246,6 +252,62 @@ public class BatchTally {
         System.out.println("--- runs where the tally failed: " + failed);
         // A non-zero exit lets scripts and CI notice a bad result (O6: was always 0).
         if (wrong > 0 || failed > 0) System.exit(1);
+    }
+
+    // ---------------------------------------------------------------- tally types
+    /**
+     * The tally of one log file while it is being read. Mutable, but thread-confined:
+     * created, filled and frozen by a single task, and never shared.
+     */
+    static final class FileTally {
+        private final Map<String, Long> shippableByLine = new HashMap<>();
+        private long heldCases;
+        private final SequencedSet<String> heldRunNotes = new LinkedHashSet<>();
+
+        void addStandard(String line, long cases) {
+            shippableByLine.merge(line, cases, Long::sum);
+        }
+
+        // One note per distinct text, as before.
+        void addQualityHold(String line, String runId, long cases) {
+            heldCases += cases;
+            heldRunNotes.add("Held: " + cases + " cases on " + line + ", run " + runId);
+        }
+
+        TallyResult toResult() {
+            return new TallyResult(shippableByLine, heldCases, heldRunNotes);
+        }
+    }
+
+    /**
+     * An immutable tally: per-line shippable cases (sorted by line), held cases and the
+     * distinct held-run notes (in first-seen order). Records make the fields final, but a
+     * final reference to a mutable collection is not enough, so the compact constructor
+     * stores unmodifiable copies. Safe to share between threads.
+     */
+    record TallyResult(Map<String, Long> shippableByLine, long heldCases, SequencedSet<String> heldRunNotes) {
+
+        static final TallyResult EMPTY = new TallyResult(Map.of(), 0, new LinkedHashSet<>());
+
+        TallyResult {
+            shippableByLine = Collections.unmodifiableSortedMap(new TreeMap<>(shippableByLine));
+            heldRunNotes = Collections.unmodifiableSequencedSet(new LinkedHashSet<>(heldRunNotes));
+        }
+
+        // Sums the per-line totals and held cases; notes are a union, this result's first.
+        // Associative, with EMPTY as identity, so the outcome does not depend on how files
+        // were spread over threads.
+        TallyResult merge(TallyResult other) {
+            Map<String, Long> lines = new TreeMap<>(shippableByLine);
+            other.shippableByLine.forEach((line, cases) -> lines.merge(line, cases, Long::sum));
+            SequencedSet<String> notes = new LinkedHashSet<>(heldRunNotes);
+            notes.addAll(other.heldRunNotes);
+            return new TallyResult(lines, heldCases + other.heldCases, notes);
+        }
+
+        long grandTotal() {
+            return shippableByLine.values().stream().mapToLong(Long::longValue).sum();
+        }
     }
 
     // ---------------------------------------------------------------- failures

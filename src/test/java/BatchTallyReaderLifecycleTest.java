@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Stage 1 (defect F5, observation O5): every log reader opened by
- * {@code processFile} must be closed, whether the file is read to the end or
+ * {@code tallyFile} must be closed, whether the file is read to the end or
  * processing stops with an exception.
  *
  * <p>READERS_OPENED and READERS_CLOSED are static and shared by every test in
@@ -33,18 +33,17 @@ class BatchTallyReaderLifecycleTest {
                 LINE_A,LINE_A-S1-2,QUALITY_HOLD,40
                 LINE_A,LINE_A-S1-3,STANDARD,25
                 """);
-        BatchTally job = new BatchTally();
         int openedBefore = BatchTally.READERS_OPENED.get();
         int closedBefore = BatchTally.READERS_CLOSED.get();
 
-        job.processFile(log);
+        BatchTally.TallyResult result = BatchTally.tallyFile(log);
 
         assertEquals(1, BatchTally.READERS_OPENED.get() - openedBefore, "readers opened");
         assertEquals(1, BatchTally.READERS_CLOSED.get() - closedBefore, "readers closed");
         // Business behaviour is unchanged by the fix.
-        assertEquals(Map.of("LINE_A", 125L), job.totals);
-        assertEquals(40L, job.heldCases);
-        assertEquals(1, job.warnings.size());
+        assertEquals(Map.of("LINE_A", 125L), result.shippableByLine());
+        assertEquals(40L, result.heldCases());
+        assertEquals(1, result.heldRunNotes().size());
     }
 
     @ParameterizedTest(name = "bad line \"{0}\"")
@@ -57,13 +56,12 @@ class BatchTallyReaderLifecycleTest {
     void closesReaderWhenProcessingThrows(String badLine) throws IOException {
         Path log = writeLog("bad.log",
                 "LINE_A,LINE_A-S1-1,STANDARD,100\n" + badLine + "\nLINE_A,LINE_A-S1-3,STANDARD,25\n");
-        BatchTally job = new BatchTally();
         int openedBefore = BatchTally.READERS_OPENED.get();
         int closedBefore = BatchTally.READERS_CLOSED.get();
 
         // Today a bad line ends the task with an unchecked exception; stage 5 turns
         // this into a dedicated MalformedRecordException. This test is about the reader.
-        assertThrows(RuntimeException.class, () -> job.processFile(log));
+        assertThrows(RuntimeException.class, () -> BatchTally.tallyFile(log));
 
         assertEquals(1, BatchTally.READERS_OPENED.get() - openedBefore, "readers opened");
         assertEquals(1, BatchTally.READERS_CLOSED.get() - closedBefore, "readers closed");
