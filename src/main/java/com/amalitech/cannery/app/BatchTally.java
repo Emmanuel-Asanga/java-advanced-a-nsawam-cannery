@@ -1,5 +1,6 @@
 package com.amalitech.cannery.app;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
@@ -20,7 +21,7 @@ public final class BatchTally {
     private BatchTally() {
     }
 
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) throws IOException, InterruptedException {
         String cmd = args.length > 0 ? args[0] : "run";
         switch (cmd) {
             case "generate" -> DataGenerator.generate();

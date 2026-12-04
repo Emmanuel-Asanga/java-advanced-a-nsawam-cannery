@@ -1,5 +1,6 @@
 package com.amalitech.cannery.app;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -17,7 +18,7 @@ final class StressHarness {
     private StressHarness() {
     }
 
-    static void stress(int runs, int threads) throws Exception {
+    static void stress(int runs, int threads) throws IOException, InterruptedException {
         String[] expectedFields = Files.readString(BatchTally.DATA.resolve("EXPECTED.txt")).trim().split(",");
         long expectedGrand = Long.parseLong(expectedFields[0]);
         long expectedHeldCases = Long.parseLong(expectedFields[1]);
