@@ -233,7 +233,7 @@ A clean stress run is strong evidence, not proof. The main argument for correctn
 
 ## 6. Additional improvement: strict input checking and a typed record model
 
-The improvement delivered beyond the observed defects is stage 5 (`ccaf585`). Every log line is now checked strictly, and every record kind is a named type that the compiler tracks. Before this, bad or unexpected data could change the totals without any warning. Now it stops the run and says exactly where the problem is.
+**This is the project's "one improvement"** (summarised in `README.md`, "The one improvement"). The improvement delivered beyond the observed defects is stage 5 (`ccaf585`). Every log line is now checked strictly, and every record kind is a named type that the compiler tracks. Before this, bad or unexpected data could change the totals without any warning. Now it stops the run and says exactly where the problem is.
 
 ### 6.1 What it adds
 
@@ -298,7 +298,7 @@ The assignment rubric itself was not available: it is not in the repository or t
 | Corrected version, right under load | Met in code (`ccaf585`) | On `main`; not yet pushed |
 | Before and after stress results | Met (Section 5) | None |
 | Short design rationale | Met in `DESIGN-PROPOSAL.md` and Section 3 | The proposal is long; the brief asks for a short rationale. Section 3 here may serve as the short version |
-| One improvement | Met in substance (Section 6) | No document names it as "the one improvement". Name it explicitly in the hand-in |
+| One improvement | Met (Section 6) | Named explicitly in `README.md`, "The one improvement" |
 | Run `stress` after each fix | Met. One evidence file per stage | Stages 1–5 measured in a Linux container, not on the diagnosis machine. Each file says so |
 | Report unchanged | Met. Byte-identical in 30 of 30 runs | None |
 | Live review | Prepared: reviewer questions answered in `IMPLEMENTATION-SUMMARY.md` §5 | None |
@@ -320,5 +320,5 @@ The assignment rubric itself was not available: it is not in the repository or t
 
 1. Push to GitHub (Section 7.1). Until then, a reviewer cloning the repository sees only the design documents, none of the fix.
 2. If the raw baseline files turn up, commit them. The `DIAGNOSIS.md` addendum currently explains their absence.
-3. State the "one improvement" by name in the hand-in.
+3. ~~State the "one improvement" by name in the hand-in.~~ Done: `README.md`, "The one improvement".
 4. Check this document against the actual lab brief rubric.
