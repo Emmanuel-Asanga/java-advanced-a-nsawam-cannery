@@ -1,6 +1,7 @@
 package com.amalitech.cannery.app;
 
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -19,10 +20,15 @@ final class StressHarness {
     // Only the first few problem runs are printed, so a bad night does not flood the log.
     private static final int MAX_PROBLEM_LINES = 10;
 
-    private StressHarness() {
+    private final Path dataDir;
+    private final PrintStream out;
+
+    StressHarness(Path dataDir, PrintStream out) {
+        this.dataDir = dataDir;
+        this.out = out;
     }
 
-    static int stress(Path dataDir, int runs, int threads) throws IOException, InterruptedException {
+    int stress(int runs, int threads) throws IOException, InterruptedException {
         ExpectedTotals expected = ExpectedTotals.read(dataDir);
         AtomicInteger crashedWorkers = new AtomicInteger();
         // From stage 3, task exceptions are captured in Futures, so this handler no longer
@@ -41,7 +47,9 @@ final class StressHarness {
                 result = TallyRunner.tally(dataDir, threads, TallyRunner.RUN_DEADLINE);
             } catch (TallyFailedException failure) {
                 failedRuns++;
-                if (problemLinesShown++ < MAX_PROBLEM_LINES) System.out.println("run " + i + ": tally failed: " + failure.getMessage());
+                if (problemLinesShown++ < MAX_PROBLEM_LINES) {
+                    out.println("run " + i + ": tally failed: " + failure.getMessage());
+                }
                 continue;
             }
             // Same three values and the same comparison as before, read from the result.
@@ -54,17 +62,17 @@ final class StressHarness {
             if (crashed) crashedRuns++;
             if (wrong) wrongRuns++;
             if ((crashed || wrong) && problemLinesShown++ < MAX_PROBLEM_LINES) {
-                System.out.println("run " + i + ": grand " + grandTotal + " (expected " + expected.grandTotal()
+                out.println("run " + i + ": grand " + grandTotal + " (expected " + expected.grandTotal()
                         + "), held cases " + heldCases + " (expected " + expected.heldCases()
                         + "), held-run notes " + heldRunNotes + " (expected " + expected.heldRunNotes() + ")"
                         + (crashed ? ", a worker thread crashed" : ""));
             }
         }
-        System.out.println("--- " + runs + " runs on " + threads + " threads: " + wrongRuns + " wrong, "
+        out.println("--- " + runs + " runs on " + threads + " threads: " + wrongRuns + " wrong, "
                 + crashedRuns + " with a crashed worker, " + (runs - wrongRuns - failedRuns) + " correct");
-        System.out.println("--- log readers opened: " + LogFiles.readersOpened()
+        out.println("--- log readers opened: " + LogFiles.readersOpened()
                 + ", closed: " + LogFiles.readersClosed());
-        System.out.println("--- runs where the tally failed: " + failedRuns);
+        out.println("--- runs where the tally failed: " + failedRuns);
         // A non-zero exit code lets scripts and CI notice a bad result (O6: was always 0).
         return wrongRuns > 0 || failedRuns > 0 ? ExitCodes.FAILED : ExitCodes.OK;
     }

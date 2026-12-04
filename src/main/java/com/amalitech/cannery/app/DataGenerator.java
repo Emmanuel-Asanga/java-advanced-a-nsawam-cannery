@@ -1,6 +1,7 @@
 package com.amalitech.cannery.app;
 
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,10 +28,15 @@ final class DataGenerator {
     private static final int CASES_SPREAD = 121;       // cases are 40 to 160 inclusive
     private static final int HOLD_ONE_IN = 12;         // about 1 run in 12 is put on hold
 
-    private DataGenerator() {
+    private final Path dataDir;
+    private final PrintStream out;
+
+    DataGenerator(Path dataDir, PrintStream out) {
+        this.dataDir = dataDir;
+        this.out = out;
     }
 
-    static void generate(Path dataDir) throws IOException {
+    void generate() throws IOException {
         Files.createDirectories(dataDir);
         try (DirectoryStream<Path> oldLogs = Files.newDirectoryStream(dataDir, LogFiles.LOG_GLOB)) {
             for (Path oldLog : oldLogs) Files.delete(oldLog);
@@ -58,7 +64,7 @@ final class DataGenerator {
             Files.writeString(dataDir.resolve(String.format("%s_shift%02d.log", lineId, shift)), log.toString());
         }
         new ExpectedTotals(expectedGrand, expectedHeldCases, expectedHeldRunNotes.size()).write(dataDir);
-        System.out.println("Generated " + FILES + " files. Expected: grand total " + expectedGrand
+        out.println("Generated " + FILES + " files. Expected: grand total " + expectedGrand
                 + ", held cases " + expectedHeldCases + ", " + expectedHeldRunNotes.size() + " held-run notes.");
     }
 }
