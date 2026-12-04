@@ -1,5 +1,6 @@
 import java.io.*;
 import java.nio.file.*;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -14,6 +15,9 @@ public class BatchTally {
     static final int FILES = 150;
     static final int RECORDS_PER_FILE = 60;
     static final Path DATA = Paths.get("data");
+    // The longest one tally() run may take. Unchanged from the original 1-minute wait,
+    // but now enforced: a run that exceeds it fails instead of reporting partial totals.
+    static final Duration RUN_DEADLINE = Duration.ofMinutes(1);
 
     // Shared tallies. These are final, so they are safe to share... right?
     final Map<String, Long> totals = new HashMap<>();   // shippable cases per production line
@@ -33,12 +37,28 @@ public class BatchTally {
             case "generate" -> generate();
             case "stress" -> stress(args.length > 1 ? Integer.parseInt(args[1]) : 200,
                                     args.length > 2 ? Integer.parseInt(args[2]) : 16);
-            default -> new BatchTally().runOnce();
+            default -> {
+                try {
+                    new BatchTally().runOnce();
+                } catch (TallyFailedException e) {
+                    reportFailure(e);
+                    System.exit(1);
+                }
+            }
+        }
+    }
+
+    // A failed run prints no report, only the reason, on stderr.
+    static void reportFailure(TallyFailedException e) {
+        System.err.println("Tally failed, no report printed: " + e.getMessage());
+        for (Throwable other : e.getSuppressed()) {
+            System.err.println("  also failed: " + other.getMessage());
         }
     }
 
     // Read one log file and add its records to the shared tallies.
-    void processFile(Path f) {
+    // An IOException is no longer printed and swallowed: it propagates and fails the run.
+    void processFile(Path f) throws IOException {
         // try-with-resources: the reader is closed on every exit from this block,
         // including an exception thrown while a line is being processed.
         try (BufferedReader r = openLog(f)) {
@@ -56,8 +76,6 @@ public class BatchTally {
                     addWarning("Held: " + value + " cases on " + key + ", run " + id);
                 }
             }
-        } catch (IOException e) {
-            System.out.println("could not read " + f + ": " + e.getMessage());
         }
     }
 
@@ -66,18 +84,69 @@ public class BatchTally {
         warnings.add(msg);
     }
 
-    long tally(int threads) throws Exception {
+    long tally(int threads) throws TallyFailedException, InterruptedException {
+        return tally(DATA, threads, RUN_DEADLINE);
+    }
+
+    // Runs one task per log file and waits at most `deadline` for all of them.
+    // If any task throws or does not finish in time, the whole run fails.
+    long tally(Path dataDir, int threads, Duration deadline) throws TallyFailedException, InterruptedException {
         totals.clear(); heldCases = 0; warnings.clear();
-        ExecutorService pool = Executors.newFixedThreadPool(threads);
-        for (Path f : listData()) pool.execute(() -> processFile(f));
-        pool.shutdown();
-        pool.awaitTermination(1, TimeUnit.MINUTES);
+        List<Path> files;
+        try {
+            files = listData(dataDir);
+        } catch (IOException e) {
+            throw new TallyFailedException("could not list " + dataDir + ": " + e, e);
+        }
+        // Callable (not Runnable) so that a task's exception, checked or not, comes back
+        // to this thread through its Future instead of being lost.
+        List<Callable<Void>> tasks = new ArrayList<>();
+        for (Path f : files) {
+            tasks.add(() -> {
+                processFile(f);
+                return null;
+            });
+        }
+        List<Future<Void>> results;
+        // ExecutorService is AutoCloseable (Java 19+), so the pool is always shut down.
+        // close() waits without a limit, so the deadline is enforced first by invokeAll,
+        // which cancels any task still unfinished when time runs out.
+        try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
+            results = pool.invokeAll(tasks, deadline.toNanos(), TimeUnit.NANOSECONDS);
+        }
+        // invokeAll returns the futures in task order, which is file order.
+        TallyFailedException failure = null;
+        for (int i = 0; i < results.size(); i++) {
+            TallyFailedException problem = failureOf(files.get(i), results.get(i), deadline);
+            if (problem == null) continue;
+            if (failure == null) failure = problem;
+            else failure.addSuppressed(problem);
+        }
+        if (failure != null) throw failure;
         long grand = 0;
         for (long v : totals.values()) grand += v;
         return grand;
     }
 
-    void runOnce() throws Exception {
+    // The reason the task for file f failed, or null if it completed normally.
+    // Called only after invokeAll has returned, so every future is already done.
+    static TallyFailedException failureOf(Path f, Future<Void> result, Duration deadline)
+            throws InterruptedException {
+        if (result.isCancelled()) {
+            return new TallyFailedException(
+                    f + ": did not finish within the " + deadline.toSeconds() + " s deadline", null);
+        }
+        try {
+            result.get();
+            return null;
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof Error error) throw error;   // e.g. OutOfMemoryError: not a data problem
+            return new TallyFailedException(f + ": " + cause, cause);
+        }
+    }
+
+    void runOnce() throws TallyFailedException, InterruptedException {
         long grand = tally(8);
         System.out.println("Shippable cases per line:");
         new TreeMap<>(totals).forEach((k, v) -> System.out.println("  " + k + ": " + v));
@@ -95,9 +164,9 @@ public class BatchTally {
         };
     }
 
-    static List<Path> listData() throws IOException {
+    static List<Path> listData(Path dir) throws IOException {
         List<Path> out = new ArrayList<>();
-        try (DirectoryStream<Path> ds = Files.newDirectoryStream(DATA, "*.log")) {
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.log")) {
             for (Path p : ds) out.add(p);
         }
         out.sort(Comparator.naturalOrder());
@@ -143,14 +212,24 @@ public class BatchTally {
         long expGrand = Long.parseLong(e[0]), expScalar = Long.parseLong(e[1]);
         int expWarnings = Integer.parseInt(e[2]);
         AtomicInteger crashedWorkers = new AtomicInteger();
+        // From stage 3, task exceptions are captured in Futures, so this handler no longer
+        // fires and "with a crashed worker" is 0 by construction. Such failures are now
+        // counted as failed runs instead (see "runs where the tally failed").
         Thread.setDefaultUncaughtExceptionHandler((t, ex) -> crashedWorkers.incrementAndGet());
         READERS_OPENED.set(0);
         READERS_CLOSED.set(0);
-        int wrong = 0, crashedRuns = 0, shown = 0;
+        int wrong = 0, crashedRuns = 0, failed = 0, shown = 0;
         for (int i = 0; i < runs; i++) {
             int before = crashedWorkers.get();
             BatchTally job = new BatchTally();
-            long grand = job.tally(threads);
+            long grand;
+            try {
+                grand = job.tally(threads);
+            } catch (TallyFailedException ex) {
+                failed++;
+                if (shown++ < 10) System.out.println("run " + i + ": tally failed: " + ex.getMessage());
+                continue;
+            }
             boolean crashed = crashedWorkers.get() > before;
             boolean bad = grand != expGrand || job.heldCases != expScalar || job.warnings.size() != expWarnings;
             if (crashed) crashedRuns++;
@@ -162,7 +241,20 @@ public class BatchTally {
             }
         }
         System.out.println("--- " + runs + " runs on " + threads + " threads: " + wrong + " wrong, "
-                + crashedRuns + " with a crashed worker, " + (runs - wrong) + " correct");
+                + crashedRuns + " with a crashed worker, " + (runs - wrong - failed) + " correct");
         System.out.println("--- log readers opened: " + READERS_OPENED.get() + ", closed: " + READERS_CLOSED.get());
+        System.out.println("--- runs where the tally failed: " + failed);
+        // A non-zero exit lets scripts and CI notice a bad result (O6: was always 0).
+        if (wrong > 0 || failed > 0) System.exit(1);
+    }
+
+    // ---------------------------------------------------------------- failures
+    /** A tally() run failed: a log could not be read or processed, or the deadline passed. */
+    static final class TallyFailedException extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        TallyFailedException(String message, Throwable cause) {
+            super(message, cause);
+        }
     }
 }

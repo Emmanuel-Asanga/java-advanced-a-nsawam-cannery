@@ -1,0 +1,70 @@
+# Stage 3 (F6/F9 -> O6): failures reach the caller
+# execute() -> Callable + invokeAll(tasks, RUN_DEADLINE) inside try-with-resources ExecutorService;
+# each Future checked in file order; TallyFailedException (first failure thrown, others suppressed);
+# IOException no longer printed and swallowed; `run` exits 1 with no report on failure;
+# `stress` adds "runs where the tally failed" and exits 1 when any run is wrong or failed.
+# totals and heldCases are still racy on purpose (stage 4).
+#
+# Environment: Linux container, OpenJDK 21.0.13, `javac --release 21`, 2 logical CPUs.
+# NOT the diagnosis machine: compare within this environment only.
+#
+# Prediction (DESIGN-PROPOSAL.md section 11): failed runs = 0 on clean data; wrong runs about
+# the same as stage 2, SO stress NOW EXITS 1; a broken file makes `run` exit 1.
+
+## BEFORE (stage 2 code, 4e42398): stress 200 16, 5 invocations
+--- 200 runs on 16 threads: 192 wrong, 0 with a crashed worker, 8 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 195 wrong, 0 with a crashed worker, 5 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 193 wrong, 0 with a crashed worker, 7 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 185 wrong, 0 with a crashed worker, 15 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 193 wrong, 0 with a crashed worker, 7 correct --- log readers opened: 30000, closed: 30000  exit=0
+
+## AFTER (stage 3): stress 200 16, 5 invocations
+--- 200 runs on 16 threads: 192 wrong, 0 with a crashed worker, 8 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+--- 200 runs on 16 threads: 187 wrong, 0 with a crashed worker, 13 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+--- 200 runs on 16 threads: 187 wrong, 0 with a crashed worker, 13 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+--- 200 runs on 16 threads: 190 wrong, 0 with a crashed worker, 10 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+--- 200 runs on 16 threads: 190 wrong, 0 with a crashed worker, 10 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+
+## AFTER (stage 3): thread sweep, stress 200 T
+--- 200 runs on 1 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=0
+--- 200 runs on 2 threads: 120 wrong, 0 with a crashed worker, 80 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+--- 200 runs on 4 threads: 153 wrong, 0 with a crashed worker, 47 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+--- 200 runs on 8 threads: 179 wrong, 0 with a crashed worker, 21 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+--- 200 runs on 32 threads: 193 wrong, 0 with a crashed worker, 7 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+--- 200 runs on 64 threads: 196 wrong, 0 with a crashed worker, 4 correct --- log readers opened: 30000, closed: 30000 --- runs where the tally failed: 0  exit=1
+
+## End-to-end on deliberately broken data folders (red = stage 2, green = stage 3)
+Bad line (non-numeric count):
+  stage 2  run   : printed a report with partial totals; NumberFormatException trace on stderr; exit 0
+  stage 2  stress: 3 wrong, "a worker thread crashed"; exit 0
+  stage 3  run   : "Tally failed, no report printed: data/LINE_A_shift01.log: java.lang.NumberFormatException:
+                    For input string: "abc""; exit 1
+  stage 3  stress: 3 runs where the tally failed, cause printed per run; exit 1
+Unreadable log (a directory named LINE_B_shift01.log):
+  stage 2  run   : "could not read ..." on stdout, then a report missing LINE_B; exit 0
+  stage 3  run   : "Tally failed, no report printed: data/LINE_B_shift01.log: java.io.FileNotFoundException ..."; exit 1
+Valid folder, 1 thread: identical report, exit 0 (stage 2 and stage 3).
+
+## Tests
+The committed JUnit test files were compiled and executed in this environment against a throwaway
+stand-in for the JUnit API (Maven Central unreachable here; the stand-in is not committed):
+  stage 3 code: Tests run: 30, Failures: 0  (stage 1: 4, stage 2: 21, stage 3: 5)
+  stage 2 code: stage 3 tests do not compile (no tally(Path, int, Duration)); stage 1+2 tests: 25 run, 0 failures
+  deadline test (Duration.ZERO): 100 of 100 executions passed (not flaky)
+JUnit run on the diagnosis machine (Windows 11), `mvn test`, 2026-12-04 12:30Z:
+  Tests run: 30, Failures: 0, Errors: 0, Skipped: 0 -- BUILD SUCCESS
+
+## Findings recorded during this stage
+1. HashMap structural race observed directly. On a 2-file valid folder (keys LINE_A, LINE_B),
+   `run` (8 threads) sometimes printed LINE_A only: baseline 1/40, stage 2 0/40, stage 3 5/40;
+   stress 2000 runs: 1 thread 0 wrong, 2 threads 6, 8 threads 4. Two DIFFERENT keys cannot lose
+   an update through getOrDefault/put, so this is two threads initialising the map's table at
+   once. It supports the diagnosis's "Low: concurrent structural changes may damage the HashMap"
+   (O2). It is F3, still present by design until stage 4; stage 3 only changed the timing.
+2. `run` still exits 0 with wrong totals on the real data at 8 threads (e.g. grand 809,606).
+   Expected: a race throws nothing, so there is no failure to report. The exit code now catches
+   every detected failure; the races themselves are removed in stage 4.
+3. Instrument quirk (unchanged): openLog counts a reader as opened before FileReader succeeds,
+   so an unreadable file shows "opened 6, closed 3" although no reader was leaked.
+4. "with a crashed worker" is now 0 by construction (Future captures task exceptions);
+   "runs where the tally failed" replaces it.
