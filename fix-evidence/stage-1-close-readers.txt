@@ -1,0 +1,49 @@
+# Stage 1 (F5 -> O5): try-with-resources around the reader in processFile
+#
+# Environment: Linux container, OpenJDK 21.0.13, `javac --release 21`, 2 logical CPUs.
+# This is NOT the diagnosis machine (Windows 11, JDK 25, 8 CPUs). Compare BEFORE and AFTER
+# within this file only; the official before/after must be rerun on the diagnosis machine.
+# Data: produced by `generate` (Random(42)); md5 of the concatenated data/*.log is
+# 59a56efc2075b546879867228024d069, identical to the repository's data/. EXPECTED.txt identical.
+#
+# Prediction (DESIGN-PROPOSAL.md section 11): opened = closed; wrong and crashed counts
+# about the same as baseline, because the races (F1-F4) are untouched.
+
+## BEFORE: baseline-original (066d380), stress 200 16, 5 invocations
+--- 200 runs on 16 threads: 196 wrong, 23 with a crashed worker, 4 correct --- log readers opened: 30000, closed: 0  exit=0
+--- 200 runs on 16 threads: 196 wrong, 28 with a crashed worker, 4 correct --- log readers opened: 30000, closed: 0  exit=0
+--- 200 runs on 16 threads: 195 wrong, 39 with a crashed worker, 5 correct --- log readers opened: 30000, closed: 0  exit=0
+--- 200 runs on 16 threads: 191 wrong, 23 with a crashed worker, 9 correct --- log readers opened: 30000, closed: 0  exit=0
+--- 200 runs on 16 threads: 194 wrong, 26 with a crashed worker, 6 correct --- log readers opened: 30000, closed: 0  exit=0
+
+## AFTER: stage 1, stress 200 16, 5 invocations
+--- 200 runs on 16 threads: 198 wrong, 31 with a crashed worker, 2 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 195 wrong, 25 with a crashed worker, 5 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 198 wrong, 30 with a crashed worker, 2 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 199 wrong, 31 with a crashed worker, 1 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 196 wrong, 26 with a crashed worker, 4 correct --- log readers opened: 30000, closed: 30000  exit=0
+
+## AFTER: stage 1, thread sweep (stress 200 T, one invocation each)
+--- 200 runs on 1 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 
+--- 200 runs on 2 threads: 130 wrong, 23 with a crashed worker, 70 correct --- log readers opened: 30000, closed: 30000 
+--- 200 runs on 4 threads: 179 wrong, 32 with a crashed worker, 21 correct --- log readers opened: 30000, closed: 30000 
+--- 200 runs on 8 threads: 195 wrong, 47 with a crashed worker, 5 correct --- log readers opened: 30000, closed: 30000 
+--- 200 runs on 32 threads: 200 wrong, 35 with a crashed worker, 0 correct --- log readers opened: 30000, closed: 30000 
+--- 200 runs on 64 threads: 200 wrong, 25 with a crashed worker, 0 correct --- log readers opened: 30000, closed: 30000 
+
+## Totals over the 5 x stress 200 16 invocations
+BEFORE: 972/1000 wrong, 139 runs with a crashed worker, readers closed 0 of 150,000
+AFTER : 986/1000 wrong, 143 runs with a crashed worker, readers closed 150,000 of 150,000
+
+## Unit-level red/green check (exception path)
+JUnit could not be run in this environment: Maven Central is not reachable from it.
+The same scenarios as src/test/java/BatchTallyReaderLifecycleTest.java were run with a
+throwaway plain-Java check (not committed):
+  original code: 4 FAILED  (exactly the "readers closed" assertions: valid file + 3 bad lines)
+  stage 1 code : ALL PASS
+JUnit run on the diagnosis machine (Windows 11), `mvn test`, 2026-12-04 12:06Z:
+  Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 -- BUILD SUCCESS
+
+## Observation about the instrument (not changed in this stage)
+The "with a crashed worker" column can undercount: the uncaught-exception handler runs after
+the dying worker has left the pool, so awaitTermination can return before it is counted.

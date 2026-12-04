@@ -36,8 +36,9 @@ public class BatchTally {
 
     // Read one log file and add its records to the shared tallies.
     void processFile(Path f) {
-        try {
-            BufferedReader r = openLog(f);
+        // try-with-resources: the reader is closed on every exit from this block,
+        // including an exception thrown while a line is being processed.
+        try (BufferedReader r = openLog(f)) {
             String line;
             while ((line = r.readLine()) != null) {
                 String[] p = line.split(",");
