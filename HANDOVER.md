@@ -64,6 +64,64 @@ The diagnosis suspected that totals were lost in two different ways. Stage 2 of 
 
 This is why fixing the crash alone would not have been enough.
 
+### 1.4 Why the failures were intermittent
+
+The accounting rules were right: on one thread, 600 of 600 runs were correct. The faults
+needed two threads to touch the same shared field at nearly the same moment:
+
+- **Lost updates (F2, F3, F4).** `totals.put(k, getOrDefault(k) + v)` and `heldCases = heldCases + value`
+  are a read followed by a write. If another thread writes between the two, one of the two
+  additions is lost. That only happens when the two threads' steps happen to overlap.
+- **Crashes (F1).** `addWarning` loops over the shared list. The loop only fails if another
+  thread adds to the list during that loop.
+
+Which steps overlap is decided by the operating system's thread scheduler, and it is
+different in every run. So the totals were wrong in every multi-threaded run measured
+(10,633 of 10,633), but **by a different amount each time** (O2, O4), and only some runs
+crashed. To someone reading one report a night, that looks like "off by a few cases,
+sometimes".
+
+The overlap also depends on load. More threads mean more chances to collide, so the crash
+rate went from 9.5% to 29.3% of runs depending on the thread count (O1). Every first run
+in a fresh JVM crashed (25 of 25 sampled, 30 of 30 cold starts). That fits code that has
+not yet been compiled to native code running more slowly and leaving wider windows, but this
+was not proven (`DIAGNOSIS.md`, open question 3).
+
+The other symptoms were not about timing:
+
+| Kind | Defects | Why |
+| --- | --- | --- |
+| Timing-dependent (intermittent) | F1, F2, F3, F4 | Need two threads to overlap; the scheduler decides when. |
+| Time- and load-dependent | F5 | Readers were never closed (0 of 1,680,000, every run). Handles were only freed when garbage collection happened to reclaim the readers, so "too many open files" needs a long enough run. |
+| Deterministic | F6, F9 | Exit code 0 in 29 of 29 invocations, and stack traces hidden in every stress run. |
+| Latent (deterministic once triggered) | F7, F8 | Need a new record type, or two runs on one object. Neither happens with today's data and usage. |
+
+### 1.5 Business risk ranking
+
+Each defect is ranked by three things: how badly a decision taken from the morning report
+goes wrong, how often it happens, and whether anyone would notice.
+
+| Rank | Defect | Why this rank |
+| --- | --- | --- |
+| **1** | **F6: failures are silent** | **The most dangerous.** See below. |
+| 2 | F2, F4: quality-hold notes and held cases lost | The morning shift is not told about every held run (notes as low as 51 of 740). Product that should be held back may be treated as cleared. For a cannery that is a food-safety and recall risk, not only a counting error. |
+| 3 | F3: shippable totals lose updates | Wrong in every multi-threaded run, under-reported by up to 74.1%. Shipping, planning and invoicing start from figures that are too low. |
+| 4 | F1: worker crashes | Each crash drops the rest of a file. It is one of the two ways cases are lost (§1.3), so its impact is counted through ranks 2 and 3. |
+| 5 | F7: unknown record types dropped | Latent today, but certain to happen: rework records are coming, and the first night they arrive their cases would vanish from the report. |
+| 6 | F5: readers never closed | Open logs could not be renamed or archived on Windows (40 of 40 attempts blocked). A long enough run reaches "too many open files". The file that then fails to open is skipped and the run still exits 0 (F6). |
+| 7 | F9: test harness hides crashes | It does not affect the nightly report, but the tool meant to catch the problem could never fail a build. |
+| 8 | F8: job not reusable | Latent. Only matters if `tally()` is called twice at once or reused after a failure, which the night job does not do. |
+
+**Why F6 is the most dangerous.** It is not the defect that loses the most cases; F3 is.
+But a loud failure can be handled: the job is rerun and that night's report is not used. A
+silent failure is acted on. F6 turned every other defect, from the crashes to an
+unreadable file, from "the job failed" into "the job reported wrong numbers as correct".
+Exit code 0 in 29 of 29 invocations, every one of them wrong, means no scheduler, operator
+or monitoring could tell a bad night from a good one. It is also why the intermittent
+under-counting went unexplained: nothing ever flagged a run as bad. Stage 3 fixed it, before
+the lost updates were removed in stage 4. A failed run now prints no report, names the file
+and exits 1, and `stress` exits 1 when any run is wrong or failed.
+
 ## 2. Implemented corrections
 
 The fix was made in five code stages, each in its own commit, with a stress run recorded after each one. Each stage came with a prediction written in advance (`DESIGN-PROPOSAL.md` §11). This let each defect be confirmed by its own measurement, rather than all at once.
@@ -231,30 +289,74 @@ The same before/after comparison was repeated on Linux (OpenJDK 21.0.13, 2 CPUs)
 
 A clean stress run is strong evidence, not proof. The main argument for correctness is structural: no data shared between threads, results handed over through `Future.get()`, and immutable results. The stress numbers support that argument at the same scale as the diagnosis.
 
-## 6. Additional improvement: strict input checking and a typed record model
+## 6. Additional improvement: the quality pass
 
-**This is the project's "one improvement"** (summarised in `README.md`, "The one improvement"). The improvement delivered beyond the observed defects is stage 5 (`ccaf585`). Every log line is now checked strictly, and every record kind is a named type that the compiler tracks. Before this, bad or unexpected data could change the totals without any warning. Now it stops the run and says exactly where the problem is.
+**This is the project's one improvement beyond the brief** (summarised in `README.md`, "The
+one improvement"; full record in `QUALITY-PASS.md`).
+
+The brief asked for three things: a diagnosis, a fix that is right under load, and a design
+that makes the coming rework type safe to add. Stages 1–5 deliver those. Nothing in the brief
+asked for the job to be easy and safe to change for the next engineer. The quality pass does
+that, and proves it did not change the job's behaviour.
 
 ### 6.1 What it adds
 
-- **One place that knows the file format.** `parseLine(String text, Path file, int lineNumber)` is the only code that reads the four comma-separated fields. It rejects a blank line, the wrong number of fields, a count that is not a whole number, and any unknown type.
-- **Clear error messages.** Each rejection raises `MalformedRecordException` with the file, the line number and the reason. For example: `data/LINE_B_shift01.log: line 2: unknown record type "REWORK"`.
-- **One place that holds the accounting rules.** `FileTally.accept(ProductionRecord)` handles every record kind in one `switch`. The `sealed` interface means the compiler knows the full list of kinds.
+- **A structure the next engineer can find their way in.** The 399-line single file with nine
+  types became five packages (`record`, `parse`, `tally`, `report`, `app`), one responsibility
+  each, with no dependency cycles. Rework touches `record`, `parse` and `tally`, plus `report`
+  only if the business wants a rework line in the report.
+- **Commands that can be tested.** `run`, `stress` and `generate` take their data folder and
+  output streams as parameters and return an exit code. `System.exit` is called in one place,
+  `main`. Before this, `stress` could not be tested at all: its exit ended the test JVM.
+- **A test suite that guards the promises the business relies on.** 46 tests became 73.
+  - 10 new command-level tests check what the scheduler and operator see: the report, the stderr
+    reason, the exit code (0 only when the result can be trusted), and the stress summary lines.
+  - Characterisation tests pin the business rules that were deliberately left open (negative
+    counts, empty fields), so changing them takes a decision.
+  - Parser tests check the exact reason given to the operator, not only that a line is rejected.
+- **Evidence that the tests can fail.** One bug was planted per test class, 13 in all. 12 were
+  caught, and the one that cannot fail on Windows is explained (`TESTING.md` §3).
+- **A build that keeps the quality.** `-Xlint:all -Werror` fails the build on any compiler
+  warning. JaCoCo reports coverage: 98.6% of lines and 84.2% of branches, with every uncovered
+  line explained (`TESTING.md` §4).
 
 ### 6.2 Value to the business
 
 | Situation | Before | After |
 | --- | --- | --- |
-| A new record type such as `REWORK` appears in the logs | Its cases were silently left out of the totals; exit 0 | The run stops, names the file and line, and exits 1 |
-| A line has an extra field | The extra field was silently ignored; exit 0 | The run stops with `expected 4 comma-separated fields but found 5` |
-| A developer adds a record type but forgets its accounting rule | Nothing would catch it | The code does not compile |
+| A developer breaks the exit-code promise (for example `stress` exits 0 after failed runs, the original O6 defect) | No test; found only by a bad night | `BatchTallyCommandTest` fails (planted bug P11) |
+| A developer "tidies" the parser to reject negative counts | Nothing would notice | A characterisation test fails, so the business rule cannot change by accident |
+| The test data drifts from what `generate` writes | Not checked | A test compares them byte for byte. Code review found a Windows clone failing it, fixed with `.gitattributes` |
+| The rework change is made | One 399-line file, every change in the same place | The change lands in three small packages (four with a report line), each with its own tests |
 
-These results come from `stage-5-sealed-records-strict-parser.txt` and the Linux verification. The main value is that the night job can no longer print a report that looks correct but is built from data it did not understand. It also makes the rework change in Section 4 safer to carry out.
+### 6.3 Proof that it changed nothing
 
-### 6.3 What it does not change
+The quality pass was behaviour-preserving, and this was checked rather than assumed
+(`fix-evidence/quality-pass-evidence.md`):
 
-- On today's data, stress results and the printed report are identical to stage 4.
-- Negative case counts and empty line or run-ID fields are still accepted, as in the original. Rejecting them is a business decision that has not been made.
+- All the stage 6 stress settings were repeated on the same machine: 0 of 11,230 runs wrong,
+  0 failed, 1,684,500 of 1,684,500 readers closed, exit 0 in 61 of 61 invocations.
+- The `run` report is byte-identical to the original code on 1 thread, and to stage 6.
+- After every commit, the output and exit code on bad data were byte-identical to the build
+  from before the pass.
+
+The concurrency design, the business rules and the report text were not changed
+(`QUALITY-PASS.md` §4).
+
+### 6.4 Where stage 5 fits
+
+Stage 5 (`ccaf585`), strict input checking and the `sealed` record model, is part of
+delivering the brief, not the extra:
+
+- The `sealed` interface with an exhaustive `switch` is the brief's requirement that adding
+  rework must be safe (Section 4).
+- The strict parser is the fix for F7: an unknown record type is no longer silently dropped.
+  Together with F6, a bad line now stops the run, naming the file, line and reason (for example
+  `data/LINE_B_shift01.log: line 2: unknown record type "REWORK"`), instead of changing the
+  totals without warning.
+
+Negative case counts and empty line or run-ID fields are still accepted, as in the original.
+Rejecting them is a business decision that has not been made.
 
 ## 7. Known limits and outstanding actions
 
@@ -298,7 +400,7 @@ The assignment rubric itself was not available: it is not in the repository or t
 | Corrected version, right under load | Met in code (`ccaf585`) | On `main`; not yet pushed |
 | Before and after stress results | Met (Section 5) | None |
 | Short design rationale | Met in `DESIGN-PROPOSAL.md` and Section 3 | The proposal is long; the brief asks for a short rationale. Section 3 here may serve as the short version |
-| One improvement | Met (Section 6) | Named explicitly in `README.md`, "The one improvement" |
+| One improvement | Met (Section 6) | Named explicitly: the quality pass (`README.md`, "The one improvement"; `QUALITY-PASS.md`) |
 | Run `stress` after each fix | Met. One evidence file per stage | Stages 1–5 measured in a Linux container, not on the diagnosis machine. Each file says so |
 | Report unchanged | Met. Byte-identical in 30 of 30 runs | None |
 | Live review | Prepared: reviewer questions answered in `IMPLEMENTATION-SUMMARY.md` §5 | None |
