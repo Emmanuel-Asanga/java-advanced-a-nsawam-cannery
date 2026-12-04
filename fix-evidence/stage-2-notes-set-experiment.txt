@@ -1,0 +1,63 @@
+# Stage 2 (F1/F2 -> O1, O4): TEMPORARY isolation experiment
+# warnings: ArrayList + scan-then-add  ->  Collections.synchronizedSet(new LinkedHashSet<>()) + add().
+# Nothing else changed; totals (HashMap) and heldCases (long) are still racy on purpose.
+#
+# Environment: Linux container, OpenJDK 21.0.13, `javac --release 21`, 2 logical CPUs.
+# NOT the diagnosis machine (Windows 11, JDK 25, 8 CPUs): compare within this environment only.
+# Data identical to the repository's data/ (md5 of concatenated *.log 59a56efc2075b546879867228024d069).
+#
+# Prediction (DESIGN-PROPOSAL.md section 11):
+#   (1) runs with a crashed worker -> 0
+#   (2) held-run notes = 740 in every run
+#   (3) wrong runs REMAIN at >= 2 threads (grand total, sometimes held cases)
+
+## BEFORE (stage 1 code, a81f191): stress 200 16, 5 invocations
+--- 200 runs on 16 threads: 198 wrong, 31 with a crashed worker, 2 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 195 wrong, 25 with a crashed worker, 5 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 198 wrong, 30 with a crashed worker, 2 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 199 wrong, 31 with a crashed worker, 1 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 196 wrong, 26 with a crashed worker, 4 correct --- log readers opened: 30000, closed: 30000  exit=0
+
+## AFTER (stage 2): stress 200 16, 5 invocations
+--- 200 runs on 16 threads: 192 wrong, 0 with a crashed worker, 8 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 195 wrong, 0 with a crashed worker, 5 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 193 wrong, 0 with a crashed worker, 7 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 185 wrong, 0 with a crashed worker, 15 correct --- log readers opened: 30000, closed: 30000  exit=0
+--- 200 runs on 16 threads: 193 wrong, 0 with a crashed worker, 7 correct --- log readers opened: 30000, closed: 30000  exit=0
+
+## AFTER (stage 2): thread sweep, stress 200 T
+--- 200 runs on 1 threads: 0 wrong, 0 with a crashed worker, 200 correct --- log readers opened: 30000, closed: 30000 
+--- 200 runs on 2 threads: 87 wrong, 0 with a crashed worker, 113 correct --- log readers opened: 30000, closed: 30000 
+--- 200 runs on 4 threads: 164 wrong, 0 with a crashed worker, 36 correct --- log readers opened: 30000, closed: 30000 
+--- 200 runs on 8 threads: 195 wrong, 0 with a crashed worker, 5 correct --- log readers opened: 30000, closed: 30000 
+--- 200 runs on 32 threads: 197 wrong, 0 with a crashed worker, 3 correct --- log readers opened: 30000, closed: 30000 
+--- 200 runs on 64 threads: 197 wrong, 0 with a crashed worker, 3 correct --- log readers opened: 30000, closed: 30000 
+
+## Per-value breakdown for EVERY run (diagnosis experiment (d))
+# stress only says whether a run was wrong, not which value. A throwaway probe (not committed)
+# ran tally() 1000 times per thread count and compared each value with EXPECTED.txt.
+# "worker crashes" counts crashed tasks, not runs.
+BEFORE (stage 1 code):
+  2 threads : any wrong 858 | grand wrong 834 | held wrong 451 | notes wrong 855 (above 740: 0) | worker crashes 7337
+  16 threads: any wrong 991 | grand wrong 990 | held wrong 529 | notes wrong 985 (above 740: 0) | worker crashes 6797
+  64 threads: any wrong 996 | grand wrong 995 | held wrong 361 | notes wrong 995 (above 740: 0) | worker crashes 4129
+AFTER (stage 2):
+  2 threads : any wrong 780 | grand wrong 780 | held wrong 609 | notes wrong 0 (above 740: 0) | worker crashes 0
+  16 threads: any wrong 995 | grand wrong 995 | held wrong 658 | notes wrong 0 (above 740: 0) | worker crashes 0
+  64 threads: any wrong 998 | grand wrong 998 | held wrong 449 | notes wrong 0 (above 740: 0) | worker crashes 0
+
+## Verdict on the prediction
+(1) CONFIRMED: 0 runs with a crashed worker in 2,200 stress runs; 0 crashed tasks in 3,000 probe runs.
+(2) CONFIRMED: notes wrong in 0 of 3,000 probe runs (was 2,835 of 3,000).
+(3) CONFIRMED: grand total still wrong in 2,773 of 3,000 probe runs and held cases in 1,716,
+    with no crash at all. This isolates a second loss mechanism: the unsynchronised updates to
+    totals (F3) and heldCases (F4). Fixed in stage 4.
+Side effect, expected: held-cases errors went UP (e.g. 16 threads 529 -> 658). Before, a crash
+ended the file early so fewer racing heldCases updates happened; now every update happens and races.
+
+## Unit-level red/green check of BatchTallyHeldRunNotesTest (JUnit unavailable here)
+Throwaway plain-Java copy of the same scenarios, 3 executions of 20 repetitions each:
+  stage 1 code: concurrent test failed 11, 12, 11 of 20 repetitions (all ConcurrentModificationException)
+                -> the 20-repetition test fails on the old code with overwhelming probability
+  stage 2 code: 0, 0, 0 of 20
+  duplicate-text rule: PASS on both (behaviour preserved, as intended)
