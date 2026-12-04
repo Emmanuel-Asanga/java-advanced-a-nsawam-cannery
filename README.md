@@ -1,4 +1,4 @@
-# Nsawam Cannery: Nightly Production Tally
+# Nsawam Cannery: nightly production tally
 
 The night job that reads the day's shift logs, one file per production line per shift, and
 totals the shippable cases each line produced, with quality-hold cases counted apart. This

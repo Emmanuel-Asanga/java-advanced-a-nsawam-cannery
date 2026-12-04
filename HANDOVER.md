@@ -1,4 +1,4 @@
-# Nsawam Cannery Nightly Tally: Technical Handover
+# Technical handover: Nsawam Cannery nightly tally
 
 4 December 2026 · Emmanuel Asanga
 

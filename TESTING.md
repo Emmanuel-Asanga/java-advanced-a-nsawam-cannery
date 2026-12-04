@@ -61,7 +61,7 @@ the full `data/` folder 20 times at each of 7 thread counts.
 
 ## 3. Planted bugs: can each test class fail? (CQ 9)
 
-A test that has never failed has not shown that it can. For each test class, one bug was
+A test that has never failed has not shown that it can. For each test class, at least one bug was
 planted in the production code, the class was run, and the change was reverted. Run on
 Windows 11, JDK 25: P1–P12 after commit `5fc6b64`, P13 after the review fix `da4fd53`. The full
 suite was green again afterwards. In all, 14 bugs were planted and 13 were caught.
@@ -91,7 +91,7 @@ a `HashSet`) are recorded in IMPLEMENTATION-SUMMARY.md section 4.
 `mvn verify` writes a JaCoCo report to `target/site/jacoco/index.html`. It is a report
 only, with no minimum: coverage shows which code no test runs, not whether the tests would
 notice a bug (section 3 does that). Measured when JaCoCo was added (`f118a3d`, 72 tests) and again with 73 tests after the review fixes,
-with the same result: **98.6 % of lines, 84.2 % of branches, 97.4 % of instructions.** Everything not covered is accounted for:
+with the same result: **98.6% of lines, 84.2% of branches, 97.4% of instructions.** Everything not covered is accounted for:
 
 | Where | Not covered | Why |
 |---|---|---|

@@ -1,4 +1,4 @@
-# DESIGN-PROPOSAL.md — Corrected tally design (for review)
+# Design proposal: the corrected tally
 
 **System:** Nsawam Cannery nightly production tally (`src/main/java/BatchTally.java`)
 **Base:** tag `baseline-original` (`066d380`). Observation IDs (O1–O6) refer to `DIAGNOSIS.md`.
