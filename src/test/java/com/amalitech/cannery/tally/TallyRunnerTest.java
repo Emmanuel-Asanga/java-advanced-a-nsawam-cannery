@@ -1,5 +1,7 @@
 package com.amalitech.cannery.tally;
 
+import static com.amalitech.cannery.testsupport.LogFolder.writeLog;
+import static com.amalitech.cannery.testsupport.LogFolder.writeSmallValidLogs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -34,8 +36,8 @@ class TallyRunnerTest {
     @Test
     @DisplayName("a valid folder gives the same totals as before")
     void validFolderGivesCorrectTotals() throws Exception {
-        writeLog("LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100\nLINE_A,LINE_A-S1-2,QUALITY_HOLD,40\n");
-        writeLog("LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,7\n");
+        writeLog(dataDir, "LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100", "LINE_A,LINE_A-S1-2,QUALITY_HOLD,40");
+        writeLog(dataDir, "LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,7");
         TallyResult result = TallyRunner.tally(dataDir, 4, GENEROUS_DEADLINE);
 
         assertEquals(107L, result.grandTotal());
@@ -47,8 +49,8 @@ class TallyRunnerTest {
     @Test
     @DisplayName("a malformed line fails the run, names the file and still closes every reader")
     void malformedLineFailsTheRun() throws IOException {
-        writeLog("LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100\n");
-        writeLog("LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,not-a-number\n");
+        writeLog(dataDir, "LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100");
+        writeLog(dataDir, "LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,not-a-number");
         int openedBefore = LogFiles.readersOpened();
         int closedBefore = LogFiles.readersClosed();
 
@@ -66,7 +68,7 @@ class TallyRunnerTest {
     @Test
     @DisplayName("a log that cannot be read fails the run instead of being skipped")
     void unreadableLogFailsTheRun() throws IOException {
-        writeLog("LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100\n");
+        writeLog(dataDir, "LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100");
         // A directory matching *.log cannot be opened as a file, on Windows and on Linux.
         Files.createDirectory(dataDir.resolve("LINE_B_shift01.log"));
 
@@ -80,9 +82,9 @@ class TallyRunnerTest {
     @Test
     @DisplayName("failures in several files are all reported: first one thrown, others suppressed")
     void everyFailedFileIsReported() throws IOException {
-        writeLog("LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,bad\n");
-        writeLog("LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,7\n");
-        writeLog("LINE_C_shift01.log", "LINE_C,LINE_C-S1-1,STANDARD,bad\n");
+        writeLog(dataDir, "LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,bad");
+        writeLog(dataDir, "LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,7");
+        writeLog(dataDir, "LINE_C_shift01.log", "LINE_C,LINE_C-S1-1,STANDARD,bad");
 
         TallyFailedException failure = assertThrows(TallyFailedException.class,
                 () -> TallyRunner.tally(dataDir, 2, GENEROUS_DEADLINE));
@@ -100,9 +102,7 @@ class TallyRunnerTest {
     @Test
     @DisplayName("a run that exceeds its deadline fails instead of returning partial totals")
     void exceededDeadlineFailsTheRun() throws IOException {
-        for (int i = 1; i <= 5; i++) {
-            writeLog("LINE_A_shift0" + i + ".log", "LINE_A,LINE_A-S" + i + "-1,STANDARD,10\n");
-        }
+        writeSmallValidLogs(dataDir, 5);
 
         TallyFailedException failure = assertThrows(TallyFailedException.class,
                 () -> TallyRunner.tally(dataDir, 1, Duration.ZERO));
@@ -113,8 +113,8 @@ class TallyRunnerTest {
     @Test
     @DisplayName("a REWORK line fails the whole run, naming file and line, and closes every reader")
     void unknownTypeFailsTheRun() throws IOException {
-        writeLog("LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100\n");
-        writeLog("LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,7\nLINE_B,LINE_B-S1-2,REWORK,12\n");
+        writeLog(dataDir, "LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100");
+        writeLog(dataDir, "LINE_B_shift01.log", "LINE_B,LINE_B-S1-1,STANDARD,7", "LINE_B,LINE_B-S1-2,REWORK,12");
         int openedBefore = LogFiles.readersOpened();
         int closedBefore = LogFiles.readersClosed();
 
@@ -130,16 +130,12 @@ class TallyRunnerTest {
     @Test
     @DisplayName("an empty log file is valid and contributes nothing")
     void emptyFileContributesNothing() throws Exception {
-        writeLog("LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100\n");
-        writeLog("LINE_B_shift01.log", "");
+        writeLog(dataDir, "LINE_A_shift01.log", "LINE_A,LINE_A-S1-1,STANDARD,100");
+        writeLog(dataDir, "LINE_B_shift01.log");
 
         TallyResult result = TallyRunner.tally(dataDir, 2, GENEROUS_DEADLINE);
 
         assertEquals(Map.of("LINE_A", 100L), result.shippableByLine());
         assertEquals(0L, result.heldCases());
-    }
-
-    private void writeLog(String name, String content) throws IOException {
-        Files.writeString(dataDir.resolve(name), content);
     }
 }

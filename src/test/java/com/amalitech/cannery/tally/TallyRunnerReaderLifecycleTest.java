@@ -1,10 +1,10 @@
 package com.amalitech.cannery.tally;
 
+import static com.amalitech.cannery.testsupport.LogFolder.writeLog;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
@@ -32,11 +32,10 @@ class TallyRunnerReaderLifecycleTest {
     @Test
     @DisplayName("reader is closed after a valid file is read to the end")
     void closesReaderAfterReadingValidFile() throws Exception {
-        Path log = writeLog("valid.log", """
-                LINE_A,LINE_A-S1-1,STANDARD,100
-                LINE_A,LINE_A-S1-2,QUALITY_HOLD,40
-                LINE_A,LINE_A-S1-3,STANDARD,25
-                """);
+        Path log = writeLog(tempDir, "valid.log",
+                "LINE_A,LINE_A-S1-1,STANDARD,100",
+                "LINE_A,LINE_A-S1-2,QUALITY_HOLD,40",
+                "LINE_A,LINE_A-S1-3,STANDARD,25");
         int openedBefore = LogFiles.readersOpened();
         int closedBefore = LogFiles.readersClosed();
 
@@ -58,8 +57,8 @@ class TallyRunnerReaderLifecycleTest {
     })
     @DisplayName("reader is closed when a line stops processing with an exception")
     void closesReaderWhenProcessingThrows(String badLine) throws IOException {
-        Path log = writeLog("bad.log",
-                "LINE_A,LINE_A-S1-1,STANDARD,100\n" + badLine + "\nLINE_A,LINE_A-S1-3,STANDARD,25\n");
+        Path log = writeLog(tempDir, "bad.log",
+                "LINE_A,LINE_A-S1-1,STANDARD,100", badLine, "LINE_A,LINE_A-S1-3,STANDARD,25");
         int openedBefore = LogFiles.readersOpened();
         int closedBefore = LogFiles.readersClosed();
 
@@ -68,9 +67,5 @@ class TallyRunnerReaderLifecycleTest {
 
         assertEquals(1, LogFiles.readersOpened() - openedBefore, "readers opened");
         assertEquals(1, LogFiles.readersClosed() - closedBefore, "readers closed");
-    }
-
-    private Path writeLog(String name, String content) throws IOException {
-        return Files.writeString(tempDir.resolve(name), content);
     }
 }

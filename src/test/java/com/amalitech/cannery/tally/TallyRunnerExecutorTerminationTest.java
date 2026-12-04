@@ -1,11 +1,11 @@
 package com.amalitech.cannery.tally;
 
+import static com.amalitech.cannery.testsupport.LogFolder.writeLog;
+import static com.amalitech.cannery.testsupport.LogFolder.writeSmallValidLogs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HashSet;
@@ -40,7 +40,7 @@ class TallyRunnerExecutorTerminationTest {
     @Test
     @DisplayName("a successful run leaves no worker threads alive")
     void successfulRunLeavesNoWorkers() throws Exception {
-        writeValidLogs(12);
+        writeSmallValidLogs(dataDir, 12);
         Set<Thread> before = poolThreads();
 
         TallyRunner.tally(dataDir, THREADS, GENEROUS_DEADLINE);
@@ -51,8 +51,8 @@ class TallyRunnerExecutorTerminationTest {
     @Test
     @DisplayName("a run that fails on a malformed line leaves no worker threads alive")
     void failedRunLeavesNoWorkers() throws Exception {
-        writeValidLogs(12);
-        writeLog("LINE_B_shift99.log", "LINE_B,LINE_B-S99-1,STANDARD,not-a-number\n");
+        writeSmallValidLogs(dataDir, 12);
+        writeLog(dataDir, "LINE_B_shift99.log", "LINE_B,LINE_B-S99-1,STANDARD,not-a-number");
         Set<Thread> before = poolThreads();
 
         assertThrows(TallyFailedException.class,
@@ -64,7 +64,7 @@ class TallyRunnerExecutorTerminationTest {
     @Test
     @DisplayName("a run that exceeds its deadline leaves no worker threads alive")
     void timedOutRunLeavesNoWorkers() throws Exception {
-        writeValidLogs(12);
+        writeSmallValidLogs(dataDir, 12);
         Set<Thread> before = poolThreads();
 
         TallyFailedException failure = assertThrows(TallyFailedException.class,
@@ -77,7 +77,7 @@ class TallyRunnerExecutorTerminationTest {
     @Test
     @DisplayName("many runs in a row do not accumulate worker threads")
     void repeatedRunsDoNotAccumulateWorkers() throws Exception {
-        writeValidLogs(12);
+        writeSmallValidLogs(dataDir, 12);
         Set<Thread> before = poolThreads();
 
         for (int i = 0; i < 50; i++) {
@@ -100,16 +100,5 @@ class TallyRunnerExecutorTerminationTest {
         created.removeAll(before);
         for (Thread t : created) t.join(1_000);
         return created.stream().filter(Thread::isAlive).map(Thread::getName).sorted().toList();
-    }
-
-    private void writeValidLogs(int files) throws IOException {
-        for (int i = 1; i <= files; i++) {
-            writeLog(String.format("LINE_A_shift%02d.log", i),
-                    "LINE_A,LINE_A-S" + i + "-1,STANDARD,10\nLINE_A,LINE_A-S" + i + "-2,QUALITY_HOLD,3\n");
-        }
-    }
-
-    private void writeLog(String name, String content) throws IOException {
-        Files.writeString(dataDir.resolve(name), content);
     }
 }
