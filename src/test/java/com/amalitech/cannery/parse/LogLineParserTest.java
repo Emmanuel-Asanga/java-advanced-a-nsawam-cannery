@@ -3,13 +3,13 @@ package com.amalitech.cannery.parse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.amalitech.cannery.record.ProductionRecord;
 import com.amalitech.cannery.record.QualityHold;
@@ -18,7 +18,8 @@ import com.amalitech.cannery.record.Standard;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Stage 5 (defect F7): the parser accepts exactly the documented format and rejects
@@ -59,26 +60,34 @@ class LogLineParserTest {
         }
     }
 
-    @ParameterizedTest(name = "rejects \"{0}\"")
-    @ValueSource(strings = {
-            "",                                        // blank
-            "   ",                                     // whitespace only
-            "LINE_A,LINE_A-S1-1,STANDARD",             // 3 fields
-            "LINE_A,LINE_A-S1-1,STANDARD,100,extra",   // 5 fields
-            "LINE_A,LINE_A-S1-1,STANDARD,100,",        // trailing comma: 5 fields
-            "LINE_A,LINE_A-S1-1,STANDARD,ten",         // non-numeric count
-            "LINE_A,LINE_A-S1-1,STANDARD,100\r",       // Windows line ending left in the text
-            "LINE_A,LINE_A-S1-1,REWORK,100",           // type the code does not know yet
-            "LINE_A,LINE_A-S1-1,standard,100"          // tokens are case-sensitive, as before
-    })
-    @DisplayName("malformed lines are rejected with the file and line number")
-    void rejectsMalformedLines(String text) {
+    /** Each malformed line with the reason the operator is shown for it. */
+    static Stream<Arguments> malformedLines() {
+        return Stream.of(
+                Arguments.of("", "blank line"),
+                Arguments.of("   ", "blank line"),
+                Arguments.of("LINE_A,LINE_A-S1-1,STANDARD", "expected 4 comma-separated fields but found 3"),
+                Arguments.of("LINE_A,LINE_A-S1-1,STANDARD,100,extra", "expected 4 comma-separated fields but found 5"),
+                // limit -1 in split: a trailing comma is a fifth, empty field.
+                Arguments.of("LINE_A,LINE_A-S1-1,STANDARD,100,", "expected 4 comma-separated fields but found 5"),
+                Arguments.of("LINE_A,LINE_A-S1-1,STANDARD,ten", "case count is not a whole number: \"ten\""),
+                // A Windows line ending left in the text makes the count unparsable.
+                Arguments.of("LINE_A,LINE_A-S1-1,STANDARD,100\r", "case count is not a whole number: \"100\r\""),
+                // A type the code does not know yet: never dropped silently.
+                Arguments.of("LINE_A,LINE_A-S1-1,REWORK,100", "unknown record type \"REWORK\""),
+                // Type tokens are case-sensitive, as before.
+                Arguments.of("LINE_A,LINE_A-S1-1,standard,100", "unknown record type \"standard\""));
+    }
+
+    @ParameterizedTest(name = "rejects \"{0}\": {1}")
+    @MethodSource("malformedLines")
+    @DisplayName("malformed lines are rejected with the file, the line number and the reason")
+    void rejectsMalformedLines(String text, String reason) {
         MalformedRecordException e = assertThrows(MalformedRecordException.class,
                 () -> LogLineParser.parseLine(text, FILE, 7));
 
         assertEquals(FILE.toString(), e.file());
         assertEquals(7, e.lineNumber());
-        assertTrue(e.getMessage().startsWith("line 7: "), e.getMessage());
+        assertEquals("line 7: " + reason, e.getMessage());
     }
 
     @Test
