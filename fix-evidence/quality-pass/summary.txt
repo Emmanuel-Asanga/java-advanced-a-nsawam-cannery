@@ -1,0 +1,109 @@
+Quality pass evidence - 2026-12-04 16:08:05 +00:00
+
+== Environment
+  commit: f118a3d77f98993acc7775a3d97d7181431332ac
+  src/ matches the commit (no local changes)
+  openjdk version "25.0.5.0.2" 2026-10-22 LTS
+  OpenJDK Runtime Environment Microsoft-15780179 (build 25.0.5.0.2+1-LTS)
+  OpenJDK 64-Bit Server VM Microsoft-15780179 (build 25.0.5.0.2+1-LTS, mixed mode, sharing)
+  logical CPUs: 8
+
+== Build: javac --release 21 -Xlint:all -Werror -d target\quality-pass-classes <every file in src\main\java>
+  16 source files
+  javac exit=0
+  class file: major version: 65  (65 = Java 21)
+  EXPECTED.txt: grand 822257, held 73815, notes 740
+
+== Step 3: run x 3
+  03-run-1: matches EXPECTED.txt: True, exit=0
+  03-run-2: matches EXPECTED.txt: True, exit=0
+  03-run-3: matches EXPECTED.txt: True, exit=0
+
+== B1: run output byte-identical to the original code on 1 thread
+  javac (original, 1 thread) exit=0
+  original run on 1 thread: exit=0
+  03-run-1.out byte-identical to the original on 1 thread: True
+  03-run-2.out byte-identical to the original on 1 thread: True
+  03-run-3.out byte-identical to the original on 1 thread: True
+
+== B2: run output byte-identical to the stage 6 run output
+  03-run-1.out byte-identical to fix-evidence\final\03-run-1.out: True
+  03-run-2.out byte-identical to fix-evidence\final\03-run-1.out: True
+  03-run-3.out byte-identical to fix-evidence\final\03-run-1.out: True
+
+== Step 4: stress 200 16 x 5
+  04-stress-default-1: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  04-stress-default-2: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  04-stress-default-3: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  04-stress-default-4: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  04-stress-default-5: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+
+== Step 5A: stress 200 T x 3
+  05-stress-t1-r1: 200 runs on 1 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t1-r2: 200 runs on 1 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t1-r3: 200 runs on 1 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t2-r1: 200 runs on 2 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t2-r2: 200 runs on 2 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t2-r3: 200 runs on 2 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t4-r1: 200 runs on 4 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t4-r2: 200 runs on 4 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t4-r3: 200 runs on 4 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t8-r1: 200 runs on 8 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t8-r2: 200 runs on 8 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t8-r3: 200 runs on 8 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t16-r1: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t16-r2: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t16-r3: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t32-r1: 200 runs on 32 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t32-r2: 200 runs on 32 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t32-r3: 200 runs on 32 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t64-r1: 200 runs on 64 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t64-r2: 200 runs on 64 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t64-r3: 200 runs on 64 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+
+== Step 5B: stress 1 16 in 30 separate JVMs
+  05B-cold-jvm-01: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-02: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-03: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-04: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-05: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-06: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-07: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-08: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-09: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-10: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-11: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-12: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-13: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-14: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-15: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-16: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-17: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-18: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-19: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-20: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-21: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-22: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-23: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-24: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-25: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-26: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-27: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-28: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-29: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-30: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+
+== Step 6: stress 3000 16, GC log, handle count every 0.25 s
+  06-A-default-heap: 268 handle samples over 71.8 s: min 99, max 436, mean of first third 400, last third 397
+  06-A-default-heap: 3000 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 450000/450000, exit=0
+  06-B-large-heap: 244 handle samples over 65.1 s: min 75, max 436, mean of first third 396, last third 397
+  06-B-large-heap: 3000 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 450000/450000, exit=0
+
+== Totals per step (stage 6 had the same run counts, all with 0 wrong, 0 crashed, 0 failed)
+  Step 4: 5 invocations, 1000 runs, 0 wrong, 0 with a crashed worker, 0 failed, readers 150000/150000, non-zero exits 0, unparsed 0
+  Step 5A: 21 invocations, 4200 runs, 0 wrong, 0 with a crashed worker, 0 failed, readers 630000/630000, non-zero exits 0, unparsed 0
+  Step 5B: 30 invocations, 30 runs, 0 wrong, 0 with a crashed worker, 0 failed, readers 4500/4500, non-zero exits 0, unparsed 0
+  Step 6: 2 invocations, 6000 runs, 0 wrong, 0 with a crashed worker, 0 failed, readers 900000/900000, non-zero exits 0, unparsed 0
+
+RESULT: no regression. Every step matches stage 6 and every report is byte-identical.
+Done. All outputs are in fix-evidence\quality-pass\. Temporary files are in C:\Users\EMMANU~1\AppData\Local\Temp\nsawam-quality-pass-20261204-160805 (safe to delete).

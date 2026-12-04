@@ -14,23 +14,41 @@ what it reports.
 ## Running it
 
 Plain Java, no external dependencies. You need JDK 21. Sample data is already in `data/`.
+Run every command from the project root (the job reads `data/` relative to it).
+
+With Maven (builds, runs the tests and packages a runnable jar):
 
 ```bash
-javac -d target/classes src/main/java/BatchTally.java
-# recommended on a newer JDK, so the build stays at the Java 21 level (as used for all evidence):
-javac --release 21 -d target/classes src/main/java/BatchTally.java
-
-# run the job once and print the line totals
-java -cp target/classes BatchTally run
-
-# reproduce the failures: runs the job many times and compares each result
-# with the known correct answer (default 200 runs on 16 threads)
-java -cp target/classes BatchTally stress
-java -cp target/classes BatchTally stress 500 8     # runs, then threads
-
-# regenerate the sample data (optional; rewrites data/ and the expected answer)
-java -cp target/classes BatchTally generate
+mvn package
+java -jar target/nsawam-cannery.jar run              # run the job once and print the line totals
+java -jar target/nsawam-cannery.jar stress           # 200 runs on 16 threads, each compared with the known answer
+java -jar target/nsawam-cannery.jar stress 500 8     # runs, then threads
+java -jar target/nsawam-cannery.jar generate         # optional: rewrites data/ and the expected answer
 ```
+
+With the JDK only (`--release 21` keeps the build at the Java 21 level used for all evidence):
+
+```bash
+javac --release 21 -d target/classes $(find src/main/java -name '*.java')
+java -cp target/classes com.amalitech.cannery.app.BatchTally stress
+```
+
+On Windows PowerShell, compile with
+`javac --release 21 -d target/classes (Get-ChildItem -Recurse src/main/java -Filter *.java).FullName`.
+
+## Code layout
+
+| Package (`com.amalitech.cannery.…`) | Responsibility |
+|---|---|
+| `record` | The sealed `ProductionRecord` and one record per run type |
+| `parse` | `LogLineParser`: the only code that knows the log line format |
+| `tally` | `TallyRunner` (thread pool, deadline, merge), `FileTally` (the accounting rules), `TallyResult`, `LogFiles` |
+| `report` | `ReportFormatter`: the morning report text |
+| `app` | `BatchTally` (command line), `StressHarness`, `DataGenerator` |
+
+Until the quality pass (`QUALITY-PASS.md`) the program was the single file
+`src/main/java/BatchTally.java`; the evidence in `fix-evidence/` and the commands in
+`HANDOVER.md` refer to that layout and to the commits they name.
 
 Run `stress` first, before changing anything. It is your evidence: note how many runs
 come out wrong, how many had a worker thread crash, and the count of log readers opened
