@@ -17,6 +17,8 @@ Plain Java, no external dependencies. You need JDK 21. Sample data is already in
 
 ```bash
 javac -d target/classes src/main/java/BatchTally.java
+# recommended on a newer JDK, so the build stays at the Java 21 level (as used for all evidence):
+javac --release 21 -d target/classes src/main/java/BatchTally.java
 
 # run the job once and print the line totals
 java -cp target/classes BatchTally run
@@ -33,6 +35,20 @@ java -cp target/classes BatchTally generate
 Run `stress` first, before changing anything. It is your evidence: note how many runs
 come out wrong, how many had a worker thread crash, and the count of log readers opened
 and closed. Run it again after each fix.
+
+## Exit codes and failure reporting (corrected version)
+
+- `run` prints the report and exits 0 only when every log file was read and parsed. If any file
+  is unreadable, has a malformed line or an unknown record type, or the run passes its 1-minute
+  deadline, it prints no report, writes the file and line to stderr, and exits 1.
+- `stress` keeps its original comparison and output lines, and adds
+  `runs where the tally failed: N`. It exits 1 if any run is wrong or failed, otherwise 0.
+- The "with a crashed worker" count is always 0 in the corrected version: task exceptions are
+  now captured and counted as failed runs instead.
+
+Tests (JUnit 5, test scope only; the program itself still needs only the JDK): `mvn test`.
+
+See `HANDOVER.md` for the defects, the fixes, the design rationale and the before/after evidence.
 
 ## What to hand in
 
