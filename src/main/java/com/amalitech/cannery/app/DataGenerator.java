@@ -30,9 +30,9 @@ final class DataGenerator {
     private DataGenerator() {
     }
 
-    static void generate() throws IOException {
-        Files.createDirectories(BatchTally.DATA);
-        try (DirectoryStream<Path> oldLogs = Files.newDirectoryStream(BatchTally.DATA, LogFiles.LOG_GLOB)) {
+    static void generate(Path dataDir) throws IOException {
+        Files.createDirectories(dataDir);
+        try (DirectoryStream<Path> oldLogs = Files.newDirectoryStream(dataDir, LogFiles.LOG_GLOB)) {
             for (Path oldLog : oldLogs) Files.delete(oldLog);
         }
         Random random = new Random(SEED);
@@ -55,9 +55,9 @@ final class DataGenerator {
                     expectedGrand += cases;
                 }
             }
-            Files.writeString(BatchTally.DATA.resolve(String.format("%s_shift%02d.log", lineId, shift)), log.toString());
+            Files.writeString(dataDir.resolve(String.format("%s_shift%02d.log", lineId, shift)), log.toString());
         }
-        new ExpectedTotals(expectedGrand, expectedHeldCases, expectedHeldRunNotes.size()).write(BatchTally.DATA);
+        new ExpectedTotals(expectedGrand, expectedHeldCases, expectedHeldRunNotes.size()).write(dataDir);
         System.out.println("Generated " + FILES + " files. Expected: grand total " + expectedGrand
                 + ", held cases " + expectedHeldCases + ", " + expectedHeldRunNotes.size() + " held-run notes.");
     }

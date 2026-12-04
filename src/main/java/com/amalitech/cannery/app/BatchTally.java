@@ -2,11 +2,9 @@ package com.amalitech.cannery.app;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
 import com.amalitech.cannery.report.ReportFormatter;
 import com.amalitech.cannery.tally.TallyFailedException;
-import com.amalitech.cannery.tally.TallyResult;
 import com.amalitech.cannery.tally.TallyRunner;
 
 // Nsawam Cannery: nightly production tally.
@@ -16,7 +14,8 @@ import com.amalitech.cannery.tally.TallyRunner;
 // compare every result with the known correct answer.
 public final class BatchTally {
 
-    static final Path DATA = Paths.get("data");
+    // The night job reads data/ relative to the folder it is started from, as it always has.
+    static final Path DEFAULT_DATA_DIR = Path.of("data");
 
     // The nightly run uses 8 worker threads, as the original did.
     static final int PRODUCTION_THREADS = 8;
@@ -27,15 +26,15 @@ public final class BatchTally {
     }
 
     public static void main(String[] args) throws IOException, InterruptedException {
-        String cmd = args.length > 0 ? args[0] : "run";
-        switch (cmd) {
-            case "generate" -> DataGenerator.generate();
-            case "stress" -> StressHarness.stress(
+        String command = args.length > 0 ? args[0] : "run";
+        switch (command) {
+            case "generate" -> DataGenerator.generate(DEFAULT_DATA_DIR);
+            case "stress" -> StressHarness.stress(DEFAULT_DATA_DIR,
                     args.length > 1 ? Integer.parseInt(args[1]) : DEFAULT_STRESS_RUNS,
                     args.length > 2 ? Integer.parseInt(args[2]) : DEFAULT_STRESS_THREADS);
             default -> {
                 try {
-                    runOnce();
+                    runOnce(DEFAULT_DATA_DIR);
                 } catch (TallyFailedException e) {
                     reportFailure(e);
                     System.exit(1);
@@ -52,11 +51,7 @@ public final class BatchTally {
         }
     }
 
-    static TallyResult tally(int threads) throws TallyFailedException, InterruptedException {
-        return TallyRunner.tally(DATA, threads, TallyRunner.RUN_DEADLINE);
-    }
-
-    static void runOnce() throws TallyFailedException, InterruptedException {
-        System.out.print(ReportFormatter.format(tally(PRODUCTION_THREADS)));
+    static void runOnce(Path dataDir) throws TallyFailedException, InterruptedException {
+        System.out.print(ReportFormatter.format(TallyRunner.tally(dataDir, PRODUCTION_THREADS, TallyRunner.RUN_DEADLINE)));
     }
 }

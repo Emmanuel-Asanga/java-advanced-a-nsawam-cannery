@@ -1,11 +1,13 @@
 package com.amalitech.cannery.app;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.amalitech.cannery.tally.LogFiles;
 import com.amalitech.cannery.tally.TallyFailedException;
 import com.amalitech.cannery.tally.TallyResult;
+import com.amalitech.cannery.tally.TallyRunner;
 
 /**
  * The stress harness: runs the tally many times and compares every result with
@@ -20,8 +22,8 @@ final class StressHarness {
     private StressHarness() {
     }
 
-    static void stress(int runs, int threads) throws IOException, InterruptedException {
-        ExpectedTotals expected = ExpectedTotals.read(BatchTally.DATA);
+    static void stress(Path dataDir, int runs, int threads) throws IOException, InterruptedException {
+        ExpectedTotals expected = ExpectedTotals.read(dataDir);
         AtomicInteger crashedWorkers = new AtomicInteger();
         // From stage 3, task exceptions are captured in Futures, so this handler no longer
         // fires and "with a crashed worker" is 0 by construction. Such failures are now
@@ -36,7 +38,7 @@ final class StressHarness {
             int crashedWorkersBefore = crashedWorkers.get();
             TallyResult result;
             try {
-                result = BatchTally.tally(threads);
+                result = TallyRunner.tally(dataDir, threads, TallyRunner.RUN_DEADLINE);
             } catch (TallyFailedException failure) {
                 failedRuns++;
                 if (problemLinesShown++ < MAX_PROBLEM_LINES) System.out.println("run " + i + ": tally failed: " + failure.getMessage());
