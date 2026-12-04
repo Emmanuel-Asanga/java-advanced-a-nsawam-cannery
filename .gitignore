@@ -10,3 +10,4 @@ target/
 .claude/
 skills-lock.json
 .agents/
+baseline-evidence/
