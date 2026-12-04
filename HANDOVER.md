@@ -64,6 +64,64 @@ The diagnosis suspected that totals were lost in two different ways. Stage 2 of 
 
 This is why fixing the crash alone would not have been enough.
 
+### 1.4 Why the failures were intermittent
+
+The accounting rules were right: on one thread, 600 of 600 runs were correct. The faults
+needed two threads to touch the same shared field at nearly the same moment:
+
+- **Lost updates (F2, F3, F4).** `totals.put(k, getOrDefault(k) + v)` and `heldCases = heldCases + value`
+  are a read followed by a write. If another thread writes between the two, one of the two
+  additions is lost. That only happens when the two threads' steps happen to overlap.
+- **Crashes (F1).** `addWarning` loops over the shared list. The loop only fails if another
+  thread adds to the list during that loop.
+
+Which steps overlap is decided by the operating system's thread scheduler, and it is
+different in every run. So the totals were wrong in every multi-threaded run measured
+(10,633 of 10,633), but **by a different amount each time** (O2, O4), and only some runs
+crashed. To someone reading one report a night, that looks like "off by a few cases,
+sometimes".
+
+The overlap also depends on load. More threads mean more chances to collide, so the crash
+rate went from 9.5% to 29.3% of runs depending on the thread count (O1). Every first run
+in a fresh JVM crashed (25 of 25 sampled, 30 of 30 cold starts). That fits code that has
+not yet been compiled to native code running more slowly and leaving wider windows, but this
+was not proven (`DIAGNOSIS.md`, open question 3).
+
+The other symptoms were not about timing:
+
+| Kind | Defects | Why |
+| --- | --- | --- |
+| Timing-dependent (intermittent) | F1, F2, F3, F4 | Need two threads to overlap; the scheduler decides when. |
+| Time- and load-dependent | F5 | Readers were never closed (0 of 1,680,000, every run). Handles were only freed when garbage collection happened to reclaim the readers, so "too many open files" needs a long enough run. |
+| Deterministic | F6, F9 | Exit code 0 in 29 of 29 invocations, and stack traces hidden in every stress run. |
+| Latent (deterministic once triggered) | F7, F8 | Need a new record type, or two runs on one object. Neither happens with today's data and usage. |
+
+### 1.5 Business risk ranking
+
+Each defect is ranked by three things: how badly a decision taken from the morning report
+goes wrong, how often it happens, and whether anyone would notice.
+
+| Rank | Defect | Why this rank |
+| --- | --- | --- |
+| **1** | **F6: failures are silent** | **The most dangerous.** See below. |
+| 2 | F2, F4: quality-hold notes and held cases lost | The morning shift is not told about every held run (notes as low as 51 of 740). Product that should be held back may be treated as cleared. For a cannery that is a food-safety and recall risk, not only a counting error. |
+| 3 | F3: shippable totals lose updates | Wrong in every multi-threaded run, under-reported by up to 74.1%. Shipping, planning and invoicing start from figures that are too low. |
+| 4 | F1: worker crashes | Each crash drops the rest of a file. It is one of the two ways cases are lost (§1.3), so its impact is counted through ranks 2 and 3. |
+| 5 | F7: unknown record types dropped | Latent today, but certain to happen: rework records are coming, and the first night they arrive their cases would vanish from the report. |
+| 6 | F5: readers never closed | Open logs could not be renamed or archived on Windows (40 of 40 attempts blocked). A long enough run reaches "too many open files". The file that then fails to open is skipped and the run still exits 0 (F6). |
+| 7 | F9: test harness hides crashes | It does not affect the nightly report, but the tool meant to catch the problem could never fail a build. |
+| 8 | F8: job not reusable | Latent. Only matters if `tally()` is called twice at once or reused after a failure, which the night job does not do. |
+
+**Why F6 is the most dangerous.** It is not the defect that loses the most cases; F3 is.
+But a loud failure can be handled: the job is rerun and that night's report is not used. A
+silent failure is acted on. F6 turned every other defect, from the crashes to an
+unreadable file, from "the job failed" into "the job reported wrong numbers as correct".
+Exit code 0 in 29 of 29 invocations, every one of them wrong, means no scheduler, operator
+or monitoring could tell a bad night from a good one. It is also why the intermittent
+under-counting went unexplained: nothing ever flagged a run as bad. Stage 3 fixed it, before
+the lost updates were removed in stage 4. A failed run now prints no report, names the file
+and exits 1, and `stress` exits 1 when any run is wrong or failed.
+
 ## 2. Implemented corrections
 
 The fix was made in five code stages, each in its own commit, with a stress run recorded after each one. Each stage came with a prediction written in advance (`DESIGN-PROPOSAL.md` §11). This let each defect be confirmed by its own measurement, rather than all at once.
