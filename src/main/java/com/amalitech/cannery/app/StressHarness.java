@@ -1,7 +1,6 @@
 package com.amalitech.cannery.app;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.amalitech.cannery.tally.LogFiles;
@@ -22,10 +21,7 @@ final class StressHarness {
     }
 
     static void stress(int runs, int threads) throws IOException, InterruptedException {
-        String[] expectedFields = Files.readString(BatchTally.DATA.resolve(DataGenerator.EXPECTED_FILE)).trim().split(",");
-        long expectedGrand = Long.parseLong(expectedFields[0]);
-        long expectedHeldCases = Long.parseLong(expectedFields[1]);
-        int expectedHeldRunNotes = Integer.parseInt(expectedFields[2]);
+        ExpectedTotals expected = ExpectedTotals.read(BatchTally.DATA);
         AtomicInteger crashedWorkers = new AtomicInteger();
         // From stage 3, task exceptions are captured in Futures, so this handler no longer
         // fires and "with a crashed worker" is 0 by construction. Such failures are now
@@ -51,14 +47,14 @@ final class StressHarness {
             long heldCases = result.heldCases();
             int heldRunNotes = result.heldRunNotes().size();
             boolean crashed = crashedWorkers.get() > crashedWorkersBefore;
-            boolean wrong = grandTotal != expectedGrand || heldCases != expectedHeldCases
-                    || heldRunNotes != expectedHeldRunNotes;
+            boolean wrong = grandTotal != expected.grandTotal() || heldCases != expected.heldCases()
+                    || heldRunNotes != expected.heldRunNotes();
             if (crashed) crashedRuns++;
             if (wrong) wrongRuns++;
             if ((crashed || wrong) && problemLinesShown++ < MAX_PROBLEM_LINES) {
-                System.out.println("run " + i + ": grand " + grandTotal + " (expected " + expectedGrand
-                        + "), held cases " + heldCases + " (expected " + expectedHeldCases
-                        + "), held-run notes " + heldRunNotes + " (expected " + expectedHeldRunNotes + ")"
+                System.out.println("run " + i + ": grand " + grandTotal + " (expected " + expected.grandTotal()
+                        + "), held cases " + heldCases + " (expected " + expected.heldCases()
+                        + "), held-run notes " + heldRunNotes + " (expected " + expected.heldRunNotes() + ")"
                         + (crashed ? ", a worker thread crashed" : ""));
             }
         }

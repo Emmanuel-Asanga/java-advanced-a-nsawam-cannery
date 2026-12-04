@@ -17,7 +17,6 @@ import com.amalitech.cannery.tally.LogFiles;
  */
 final class DataGenerator {
 
-    static final String EXPECTED_FILE = "EXPECTED.txt";
     static final int FILES = 150;
     static final int RECORDS_PER_FILE = 60;
     // Fixed seed: the same seed always writes the same data/ and EXPECTED.txt.
@@ -58,8 +57,7 @@ final class DataGenerator {
             }
             Files.writeString(BatchTally.DATA.resolve(String.format("%s_shift%02d.log", lineId, shift)), log.toString());
         }
-        Files.writeString(BatchTally.DATA.resolve(EXPECTED_FILE),
-                expectedGrand + "," + expectedHeldCases + "," + expectedHeldRunNotes.size() + "\n");
+        new ExpectedTotals(expectedGrand, expectedHeldCases, expectedHeldRunNotes.size()).write(BatchTally.DATA);
         System.out.println("Generated " + FILES + " files. Expected: grand total " + expectedGrand
                 + ", held cases " + expectedHeldCases + ", " + expectedHeldRunNotes.size() + " held-run notes.");
     }
