@@ -1,0 +1,89 @@
+== Environment
+  commit: fd1d39f72d710520e572a6f85aec9fae233d210e  original: 066d3809f771981f626c626118a7719b4cc1052e
+  openjdk version "21.0.13.1" 2026-11-17
+  Linux 6.18.44-fc-v1252 x86_64, logical CPUs: 2
+  javac original exit=0
+  javac original(1 thread) exit=0
+  javac corrected exit=0
+
+== A. Independent oracle (awk over data/*.log, not written by the program)
+  Shippable cases per line:
+    LINE_A: 272569
+    LINE_B: 275978
+    LINE_C: 273710
+  Held cases: 73815 (740 held runs)
+  Grand shippable total: 822257
+  EXPECTED.txt: 822257,73815,740
+  record types present:  740 QUALITY_HOLD; 8260 STANDARD;
+
+== B. run x 3 (8 threads) vs oracle, byte for byte
+  run 1: original DIFFERENT (exit 0, 14 worker exceptions on stderr: Grand shippable total: 784306)
+         corrected identical (exit 0)
+  run 2: original DIFFERENT (exit 0, 13 worker exceptions on stderr: Grand shippable total: 778331)
+         corrected identical (exit 0)
+  run 3: original DIFFERENT (exit 0, 20 worker exceptions on stderr: Grand shippable total: 750989)
+         corrected identical (exit 0)
+
+== C. Report format: original at 1 thread vs corrected, 30 runs each
+  original(1 thread): 30 runs, 1 distinct; corrected: 30 runs, 1 distinct
+  original(1 thread) identical to oracle: yes
+  all 30 corrected outputs byte-identical to all 30 original 1-thread outputs
+  sha256 original(1 thread) run 1: cf119c75da7e2b98  corrected: cf119c75da7e2b98
+
+== D. stress 200 16 x 5 (repeatability)
+  corrected 1: 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 30000/30000 failed 0 exit=0
+  corrected 2: 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 30000/30000 failed 0 exit=0
+  corrected 3: 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 30000/30000 failed 0 exit=0
+  corrected 4: 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 30000/30000 failed 0 exit=0
+  corrected 5: 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 30000/30000 failed 0 exit=0
+  original  1: 200 runs on 16 threads: 194 wrong, 41 with a crashed worker, 6 correct readers 0/30000 failed  exit=0
+  original  2: 200 runs on 16 threads: 198 wrong, 46 with a crashed worker, 2 correct readers 0/30000 failed  exit=0
+
+== E. stress 200 T, T = 1..64 (concurrency sweep)
+  T=1 corrected: 200 runs on 1 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 30000/30000 failed 0 exit=0
+  T=1 original : 200 runs on 1 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 0/30000 failed  exit=0
+  T=2 corrected: 200 runs on 2 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 30000/30000 failed 0 exit=0
+  T=2 original : 200 runs on 2 threads: 112 wrong, 27 with a crashed worker, 88 correct readers 0/30000 failed  exit=0
+  T=4 corrected: 200 runs on 4 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 30000/30000 failed 0 exit=0
+  T=4 original : 200 runs on 4 threads: 162 wrong, 29 with a crashed worker, 38 correct readers 0/30000 failed  exit=0
+  T=8 corrected: 200 runs on 8 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 30000/30000 failed 0 exit=0
+  T=8 original : 200 runs on 8 threads: 186 wrong, 37 with a crashed worker, 14 correct readers 0/30000 failed  exit=0
+  T=16 corrected: 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 30000/30000 failed 0 exit=0
+  T=16 original : 200 runs on 16 threads: 196 wrong, 46 with a crashed worker, 4 correct readers 0/30000 failed  exit=0
+  T=32 corrected: 200 runs on 32 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 30000/30000 failed 0 exit=0
+  T=32 original : 200 runs on 32 threads: 198 wrong, 29 with a crashed worker, 2 correct readers 0/30000 failed  exit=0
+  T=64 corrected: 200 runs on 64 threads: 0 wrong, 0 with a crashed worker, 200 correct readers 30000/30000 failed 0 exit=0
+  T=64 original : 200 runs on 64 threads: 200 wrong, 22 with a crashed worker, 0 correct readers 0/30000 failed  exit=0
+
+== F. stress 1 16 in 20 fresh JVMs (cold start)
+  corrected: 0 of 20 cold JVMs wrong; original: 20 of 20 cold JVMs wrong
+
+== G. File descriptors during stress 3000 16 (sampled every 0.25 s from /proc)
+  fixed: 3000 runs on 16 threads: 0 wrong, 0 with a crashed worker, 3000 correct readers 450000/450000 failed 0 exit=0
+  fixed: 61 samples; fds min 3 max 9; open .log fds max 4
+  orig: 3000 runs on 16 threads: 2971 wrong, 508 with a crashed worker, 29 correct readers 0/450000 failed  exit=0
+  orig: 48 samples; fds min 3 max 2768; open .log fds max 2868
+
+== H. Bad data: original vs corrected (copies of data/, one change each)
+  malformed-count: original(1 thread) exit 0, 1 report printed [Grand shippable total: 816740], stdout/stderr says: Exception in thread "pool-1-thread-1" java.lang.NumberFormatException: For input string: "
+  malformed-count: original exit 0, 1 report printed, stderr lines 162 | corrected exit 1, 0 report printed: Tally failed, no report printed: data/LINE_B_shift07.log: line 2: case count is not a whole number: "abc"
+  unknown-type: original(1 thread) exit 0, 1 report printed [Grand shippable total: 822109], stdout/stderr says: 
+  unknown-type: original exit 0, 1 report printed, stderr lines 162 | corrected exit 1, 0 report printed: Tally failed, no report printed: data/LINE_A_shift03.log: line 2: unknown record type "REWORK"
+  short-line: original(1 thread) exit 0, 1 report printed [Grand shippable total: 817108], stdout/stderr says: Exception in thread "pool-1-thread-1" java.lang.ArrayIndexOutOfBoundsException: Index 3 ou
+  short-line: original exit 0, 1 report printed, stderr lines 150 | corrected exit 1, 0 report printed: Tally failed, no report printed: data/LINE_C_shift10.log: line 5: expected 4 comma-separated fields but found 
+  unreadable: original(1 thread) exit 0, 1 report printed [Grand shippable total: 816817], stdout/stderr says: could not read data/LINE_A_shift20.log: data/LINE_A_shift20.log (Is a directory)
+  unreadable: original exit 0, 1 report printed, stderr lines 144 | corrected exit 1, 0 report printed: Tally failed, no report printed: data/LINE_A_shift20.log: java.io.FileNotFoundException: data/LINE_A_shift20.l
+
+== I. Executor termination probe (corrected code)
+  OK   success: returned grand 120, held 36; new pool threads alive at return 0, still alive after join 0
+  OK   malformed line: TallyFailedException: LINE_B_shift99.log: line 1: case count is not a whole number: "not-a-number"; new pool threads alive at return 1, still alive after join 0
+  OK   unreadable file: TallyFailedException: LINE_C_shift99.log: java.io.FileNotFoundException: /tmp/executor-probe16137746257420199841/LINE_C_shift99.log (Is a directory); new pool threads alive at return 0, still alive after join 0
+  OK   zero deadline: TallyFailedException: LINE_A_shift01.log: did not finish within the 0 s deadline (+11 suppressed); new pool threads alive at return 0, still alive after join 0
+  OK   50 runs in a row: returned grand 120, held 36; new pool threads alive at return 0, still alive after join 0
+  --- executor probe: no failures
+  exit=0
+
+== J. Extensibility: add a Rework record type without an accounting rule
+  javac exit=1: /tmp/tmp.n0JnVcNg5R/ext/BatchTally.java:325: error: the switch statement does not cover all possible input values
+
+Done. Outputs in fix-evidence/verification/linux

@@ -1,0 +1,59 @@
+mvn clean test on Windows, run by the user 2026-12-04 14:11 UTC, commit fd1d39f + untracked ExecutorTerminationTest.java
+Console (as pasted by the user): Tests run: 46, Failures: 0, Errors: 0, Skipped: 0 / BUILD SUCCESS / Total time 34.271 s
+java.version from surefire: 25.0.5.0.2
+
+Per class (from target/surefire-reports/TEST-*.xml):
+name="BatchTallyConcurrencyTest" tests="9" errors="0" skipped="0" failures="0" 
+name="BatchTallyFailureReportingTest" tests="5" errors="0" skipped="0" failures="0" 
+name="BatchTallyReaderLifecycleTest" tests="4" errors="0" skipped="0" failures="0" 
+name="ExecutorTerminationTest" tests="4" errors="0" skipped="0" failures="0" 
+name="ProductionRecordParserTest" tests="15" errors="0" skipped="0" failures="0" 
+name="TallyAccountingTest" tests="9" errors="0" skipped="0" failures="0" 
+
+Test cases:
+BatchTallyConcurrencyTest.resultDoesNotDependOnThreadCount(int)[1] (5.865 s)
+BatchTallyConcurrencyTest.resultDoesNotDependOnThreadCount(int)[2] (3.432 s)
+BatchTallyConcurrencyTest.resultDoesNotDependOnThreadCount(int)[3] (2.301 s)
+BatchTallyConcurrencyTest.resultDoesNotDependOnThreadCount(int)[4] (1.562 s)
+BatchTallyConcurrencyTest.resultDoesNotDependOnThreadCount(int)[5] (1.912 s)
+BatchTallyConcurrencyTest.resultDoesNotDependOnThreadCount(int)[6] (2.227 s)
+BatchTallyConcurrencyTest.resultDoesNotDependOnThreadCount(int)[7] (3.086 s)
+BatchTallyConcurrencyTest.reportMatchesGroundTruth (0.056 s)
+BatchTallyConcurrencyTest.concurrentCallsAreIndependent (0.337 s)
+BatchTallyFailureReportingTest.unreadableLogFailsTheRun (0.246 s)
+BatchTallyFailureReportingTest.malformedLineFailsTheRun (0.026 s)
+BatchTallyFailureReportingTest.validFolderGivesCorrectTotals (0.031 s)
+BatchTallyFailureReportingTest.everyFailedFileIsReported (0.027 s)
+BatchTallyFailureReportingTest.exceededDeadlineFailsTheRun (0.024 s)
+BatchTallyReaderLifecycleTest.closesReaderAfterReadingValidFile (0.011 s)
+BatchTallyReaderLifecycleTest.closesReaderWhenProcessingThrows(String)[1] (0.008 s)
+BatchTallyReaderLifecycleTest.closesReaderWhenProcessingThrows(String)[2] (0.012 s)
+BatchTallyReaderLifecycleTest.closesReaderWhenProcessingThrows(String)[3] (0.01 s)
+ExecutorTerminationTest.failedRunLeavesNoWorkers (0.062 s)
+ExecutorTerminationTest.repeatedRunsDoNotAccumulateWorkers (1.848 s)
+ExecutorTerminationTest.successfulRunLeavesNoWorkers (0.146 s)
+ExecutorTerminationTest.timedOutRunLeavesNoWorkers (0.029 s)
+ProductionRecordParserTest.emptyFileContributesNothing (0.013 s)
+ProductionRecordParserTest.nonNumericCountKeepsCause (0.004 s)
+ProductionRecordParserTest.unknownTypeFailsTheRun (0.015 s)
+ProductionRecordParserTest.parsesBothKnownTypes (0.009 s)
+ProductionRecordParserTest.everyRecordTypeHasAParsableSample (0.005 s)
+ProductionRecordParserTest.rejectsMalformedLines(String)[1] (0.007 s)
+ProductionRecordParserTest.rejectsMalformedLines(String)[2] (0.004 s)
+ProductionRecordParserTest.rejectsMalformedLines(String)[3] (0.007 s)
+ProductionRecordParserTest.rejectsMalformedLines(String)[4] (0.015 s)
+ProductionRecordParserTest.rejectsMalformedLines(String)[5] (0.005 s)
+ProductionRecordParserTest.rejectsMalformedLines(String)[6] (0.01 s)
+ProductionRecordParserTest.rejectsMalformedLines(String)[7] (0.004 s)
+ProductionRecordParserTest.rejectsMalformedLines(String)[8] (0.008 s)
+ProductionRecordParserTest.rejectsMalformedLines(String)[9] (0.005 s)
+ProductionRecordParserTest.noteTextIsUnchanged (0.038 s)
+TallyAccountingTest.resultIsUnmodifiable (0.003 s)
+TallyAccountingTest.mergeIsAssociative (0.002 s)
+TallyAccountingTest.emptyIsIdentity (0.001 s)
+TallyAccountingTest.totalsAreCommutative (0.001 s)
+TallyAccountingTest.mergeCombinesPartials (0.001 s)
+TallyAccountingTest.linesAreSorted (0.004 s)
+TallyAccountingTest.standardAddsToItsLine (0.001 s)
+TallyAccountingTest.qualityHoldIsCountedApart (0.001 s)
+TallyAccountingTest.resultIsADefensiveCopy (0.001 s)

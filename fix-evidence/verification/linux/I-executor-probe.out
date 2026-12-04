@@ -1,0 +1,7 @@
+OK   success: returned grand 120, held 36; new pool threads alive at return 0, still alive after join 0
+OK   malformed line: TallyFailedException: /tmp/executor-probe12258712074776458047/LINE_B_shift99.log: line 1: case count is not a whole number: "not-a-number"; new pool threads alive at return 1, still alive after join 0
+OK   unreadable file: TallyFailedException: /tmp/executor-probe16137746257420199841/LINE_C_shift99.log: java.io.FileNotFoundException: /tmp/executor-probe16137746257420199841/LINE_C_shift99.log (Is a directory); new pool threads alive at return 0, still alive after join 0
+OK   zero deadline: TallyFailedException: /tmp/executor-probe11750657359156333312/LINE_A_shift01.log: did not finish within the 0 s deadline (+11 suppressed); new pool threads alive at return 0, still alive after join 0
+OK   50 runs in a row: returned grand 120, held 36; new pool threads alive at return 0, still alive after join 0
+--- executor probe: no failures
+exit=0

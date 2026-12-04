@@ -1,0 +1,106 @@
+### malformed-count: line 2 of LINE_B_shift07.log has count 'abc'
+--- original exit 0
+Shippable cases per line:
+  LINE_A: 261505
+  LINE_B: 237498
+  LINE_C: 264704
+Held cases: 68187 (670 held runs)
+Grand shippable total: 763707
+[stderr, first 3 lines]
+Exception in thread "pool-1-thread-8" java.util.ConcurrentModificationException
+	at java.base/java.util.ArrayList$Itr.checkForComodification(ArrayList.java:1095)
+	at java.base/java.util.ArrayList$Itr.next(ArrayList.java:1049)
+--- original on 1 thread (no races) exit 0
+Shippable cases per line:
+  LINE_A: 272569
+  LINE_B: 270461
+  LINE_C: 273710
+Held cases: 73076 (733 held runs)
+Grand shippable total: 816740
+[stderr]
+Exception in thread "pool-1-thread-1" java.lang.NumberFormatException: For input string: "abc"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Long.parseLong(Long.java:709)
+	at java.base/java.lang.Long.parseLong(Long.java:832)
+--- corrected exit 1
+[stderr]
+Tally failed, no report printed: data/LINE_B_shift07.log: line 2: case count is not a whole number: "abc"
+
+### unknown-type: line 2 of LINE_A_shift03.log becomes REWORK
+--- original exit 0
+Shippable cases per line:
+  LINE_A: 160890
+  LINE_B: 247497
+  LINE_C: 273710
+Held cases: 70285 (681 held runs)
+Grand shippable total: 682097
+[stderr, first 3 lines]
+Exception in thread "pool-1-thread-5" Exception in thread "pool-1-thread-1" Exception in thread "pool-1-thread-4" Exception in thread "pool-1-thread-6" java.util.ConcurrentModificationException
+	at java.base/java.util.ArrayList$Itr.checkForComodification(ArrayList.java:1095)
+	at java.base/java.util.ArrayList$Itr.next(ArrayList.java:1049)
+--- original on 1 thread (no races) exit 0
+Shippable cases per line:
+  LINE_A: 272421
+  LINE_B: 275978
+  LINE_C: 273710
+Held cases: 73815 (740 held runs)
+Grand shippable total: 822109
+[stderr]
+--- corrected exit 1
+[stderr]
+Tally failed, no report printed: data/LINE_A_shift03.log: line 2: unknown record type "REWORK"
+
+### short-line: line 5 of LINE_C_shift10.log has only 3 fields
+--- original exit 0
+Shippable cases per line:
+  LINE_A: 244241
+  LINE_B: 218182
+  LINE_C: 264065
+Held cases: 68489 (672 held runs)
+Grand shippable total: 726488
+[stderr, first 3 lines]
+Exception in thread "pool-1-thread-5" java.util.ConcurrentModificationException
+	at java.base/java.util.ArrayList$Itr.checkForComodification(ArrayList.java:1095)
+	at java.base/java.util.ArrayList$Itr.next(ArrayList.java:1049)
+--- original on 1 thread (no races) exit 0
+Shippable cases per line:
+  LINE_A: 272569
+  LINE_B: 275978
+  LINE_C: 268561
+Held cases: 73680 (738 held runs)
+Grand shippable total: 817108
+[stderr]
+Exception in thread "pool-1-thread-1" java.lang.ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3
+	at BatchTally.processFile(BatchTally.java:47)
+	at BatchTally.lambda$tally$0(BatchTally.java:71)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+--- corrected exit 1
+[stderr]
+Tally failed, no report printed: data/LINE_C_shift10.log: line 5: expected 4 comma-separated fields but found 3
+
+### unreadable: LINE_A_shift20.log replaced by a directory
+--- original exit 0
+could not read data/LINE_A_shift20.log: data/LINE_A_shift20.log (Is a directory)
+Shippable cases per line:
+  LINE_A: 248324
+  LINE_B: 236604
+  LINE_C: 266097
+Held cases: 70930 (695 held runs)
+Grand shippable total: 751025
+[stderr, first 3 lines]
+Exception in thread "pool-1-thread-3" java.util.ConcurrentModificationException
+	at java.base/java.util.ArrayList$Itr.checkForComodification(ArrayList.java:1095)
+	at java.base/java.util.ArrayList$Itr.next(ArrayList.java:1049)
+--- original on 1 thread (no races) exit 0
+could not read data/LINE_A_shift20.log: data/LINE_A_shift20.log (Is a directory)
+Shippable cases per line:
+  LINE_A: 267129
+  LINE_B: 275978
+  LINE_C: 273710
+Held cases: 73525 (738 held runs)
+Grand shippable total: 816817
+[stderr]
+--- corrected exit 1
+[stderr]
+Tally failed, no report printed: data/LINE_A_shift20.log: java.io.FileNotFoundException: data/LINE_A_shift20.log (Is a directory)
+
