@@ -1,0 +1,109 @@
+Stage 6 final evidence - 2026-12-04 13:30:35 +00:00
+
+== Environment
+  commit: ccaf585918609ea8129c28f33815a5c5d5ed0efa
+  src/ matches the commit (no local changes)
+  openjdk version "25.0.5.0.2" 2026-10-22 LTS
+  OpenJDK Runtime Environment Microsoft-15780179 (build 25.0.5.0.2+1-LTS)
+  OpenJDK 64-Bit Server VM Microsoft-15780179 (build 25.0.5.0.2+1-LTS, mixed mode, sharing)
+  logical CPUs: 8
+
+== Build: javac --release 21 -d target\classes src\main\java\BatchTally.java
+  javac exit=0
+  class file: major version: 65  (65 = Java 21)
+  EXPECTED.txt: grand 822257, held 73815, notes 740
+
+== Step 3: run x 3
+  03-run-1: matches EXPECTED.txt: True, exit=0
+  03-run-2: matches EXPECTED.txt: True, exit=0
+  03-run-3: matches EXPECTED.txt: True, exit=0
+
+== Step 4: stress 200 16 x 5
+  04-stress-default-1: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  04-stress-default-2: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  04-stress-default-3: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  04-stress-default-4: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  04-stress-default-5: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+
+== Step 5A: stress 200 T x 3
+  05-stress-t1-r1: 200 runs on 1 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t1-r2: 200 runs on 1 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t1-r3: 200 runs on 1 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t2-r1: 200 runs on 2 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t2-r2: 200 runs on 2 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t2-r3: 200 runs on 2 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t4-r1: 200 runs on 4 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t4-r2: 200 runs on 4 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t4-r3: 200 runs on 4 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t8-r1: 200 runs on 8 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t8-r2: 200 runs on 8 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t8-r3: 200 runs on 8 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t16-r1: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t16-r2: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t16-r3: 200 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t32-r1: 200 runs on 32 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t32-r2: 200 runs on 32 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t32-r3: 200 runs on 32 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t64-r1: 200 runs on 64 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t64-r2: 200 runs on 64 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+  05-stress-t64-r3: 200 runs on 64 threads: 0 wrong, 0 crashed, failed 0, readers 30000/30000, exit=0
+
+== Step 5B: stress 1 16 in 30 separate JVMs
+  05B-cold-jvm-01: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-02: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-03: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-04: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-05: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-06: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-07: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-08: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-09: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-10: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-11: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-12: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-13: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-14: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-15: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-16: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-17: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-18: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-19: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-20: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-21: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-22: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-23: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-24: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-25: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-26: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-27: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-28: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-29: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+  05B-cold-jvm-30: 1 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 150/150, exit=0
+
+== Step 6: stress 3000 16, GC log, handle count every 0.25 s
+  06-A-default-heap: 260 handle samples over 69.7 s: min 96, max 407, mean of first third 367, last third 370
+  06-A-default-heap: 3000 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 450000/450000, exit=0
+  06-B-large-heap: 270 handle samples over 72.1 s: min 38, max 410, mean of first third 368, last third 366
+  06-B-large-heap: 3000 runs on 16 threads: 0 wrong, 0 crashed, failed 0, readers 450000/450000, exit=0
+
+== Control C1: original code (tag baseline-original), javac --release 21, stress 200 16 x 3
+  javac exit=0
+  C1-original-stress-default-1: 200 runs on 16 threads: 200 wrong, 41 crashed, failed n/a, readers 30000/0, exit=0
+  C1-original-stress-default-2: 200 runs on 16 threads: 200 wrong, 47 crashed, failed n/a, readers 30000/0, exit=0
+  C1-original-stress-default-3: 200 runs on 16 threads: 200 wrong, 52 crashed, failed n/a, readers 30000/0, exit=0
+
+== Control C2: rename a log file 40 times during stress 3000 16 (-Xms2g -Xmx2g), on a copy of data\
+   (runs disturbed by the renames are expected to be wrong or failed; only the rename results count)
+  original code: rename succeeded 0, blocked 40 (of 40 attempts)
+    blocked because: The process cannot access the file because it is being used by another process.
+  corrected code: rename succeeded 38, blocked 2 (of 40 attempts)
+    blocked because: The process cannot access the file because it is being used by another process.
+
+== Totals per step
+  Step 4: 5 invocations, 1000 runs, 0 wrong, 0 with a crashed worker, 0 failed, readers 150000/150000, non-zero exits 0, unparsed 0
+  Step 5A: 21 invocations, 4200 runs, 0 wrong, 0 with a crashed worker, 0 failed, readers 630000/630000, non-zero exits 0, unparsed 0
+  Step 5B: 30 invocations, 30 runs, 0 wrong, 0 with a crashed worker, 0 failed, readers 4500/4500, non-zero exits 0, unparsed 0
+  Step 6: 2 invocations, 6000 runs, 0 wrong, 0 with a crashed worker, 0 failed, readers 900000/900000, non-zero exits 0, unparsed 0
+  C1 original code: 3 invocations, 600 runs, 600 wrong, 140 with a crashed worker, 0 failed, readers 90000/0, non-zero exits 0, unparsed 0
+
+Done. All outputs are in fix-evidence\final\. Temporary copies are in C:\Users\EMMANU~1\AppData\Local\Temp\nsawam-evidence-20261204-133035 (safe to delete).
