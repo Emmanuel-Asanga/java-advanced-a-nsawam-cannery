@@ -14,6 +14,19 @@ n, **Adv n** = Java Advanced chapter n.
 
 ---
 
+## 0. Constraints
+
+The pass was bound by these constraints, cited below and in `QUALITY-AUDIT.md` as "hard constraint n":
+
+1. The report output stays byte-identical. The stress harness's comparison and its existing output lines do not change.
+2. The concurrency design stays: per-file confinement (`FileTally`), the immutable `TallyResult`, the merge on the caller in file order, `Callable` with `invokeAll` and a deadline, the try-with-resources executor, and fail loud with exit 1. No `synchronized`, no shared mutable state, no parallel streams, no `ConcurrentHashMap`.
+3. The exhaustive `switch` over the sealed records keeps having no `default`.
+4. `openLog`'s counting stays as it is, and it is not switched to `Files.newBufferedReader`.
+5. The business rules do not change: negative counts and empty fields are still accepted, and no REWORK accounting is added.
+6. `baseline-evidence/`, the existing `fix-evidence/` files, `DIAGNOSIS.md` and earlier commits are not touched. No history is rewritten and nothing is force-pushed.
+7. No dependency beyond JUnit 5, Mockito and AssertJ is added without approval.
+8. Behaviour-preserving changes only, with the tests green after every commit.
+
 ## 1. Result in numbers
 
 | | Before (`main`) | After |
