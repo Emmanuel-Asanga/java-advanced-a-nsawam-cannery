@@ -71,11 +71,11 @@ Windows 11, JDK 25, after commit `5fc6b64`. The full suite was green again after
 | P2 | `QualityHoldTest` | Note text `"Held: "` changed to `"Hold: "`. | **red** (1 of 1) | `noteTextIsUnchanged` |
 | P3 | `FileTallyTest` | `heldCases += cases` changed to `heldCases = cases`. | **red** (1 of 2) | `qualityHoldIsCountedApart` |
 | P4 | `TallyResultTest` | `merge` uses `put` instead of summing a line's total. | **red** (2 of 7) | `mergeCombinesPartials`, `totalsAreCommutative` |
-| P5a | `LogFilesTest` | `listData` no longer sorts. | **green: survives on Windows** | none (see 4) |
+| P5a | `LogFilesTest` | `listData` no longer sorts. | **green: survives on Windows** | none (see 5) |
 | P5b | `LogFilesTest` | The glob `*.log` is changed to `*`. | **red** (1 of 3) | `listsOnlyLogFiles` |
 | P6 | `TallyRunnerTest` | Failures after the first are dropped, not added as suppressed. | **red** (1 of 9) | `everyFailedFileIsReported` |
 | P7 | `TallyRunnerReaderLifecycleTest` | try-with-resources removed from `tallyFile`, so the reader is never closed. | **red** (4 of 4) | every test |
-| P8 | `TallyRunnerExecutorTerminationTest` | try-with-resources removed from the pool, so it is never shut down. | **red** (3 of 4) | `successfulRun…`, `failedRun…`, `repeatedRuns…` (see 4 for the fourth) |
+| P8 | `TallyRunnerExecutorTerminationTest` | try-with-resources removed from the pool, so it is never shut down. | **red** (3 of 4) | `successfulRun…`, `failedRun…`, `repeatedRuns…` (see 5 for the fourth) |
 | P9 | `TallyRunnerGoldenDataTest` | One `FileTally` shared by every task: the original defect. | **red** (9 of 9) | every test, at every thread count |
 | P10 | `ReportFormatterTest` | "held runs" prints held cases instead of the number of notes. | **red** (2 of 3) | `formatsAFullReport`, `countsHeldRunsByNote` |
 | P11 | `BatchTallyCommandTest` | `stress` exits 0 when runs failed (the O6 defect). | **red** (1 of 9) | `stressCountsFailedRunsAndExitsFailed` |
@@ -84,7 +84,22 @@ Windows 11, JDK 25, after commit `5fc6b64`. The full suite was green again after
 The stage 4 planted bugs (no defensive copy, overwriting merge, shared `FileTally`, notes in
 a `HashSet`) are recorded in IMPLEMENTATION-SUMMARY.md section 4.
 
-## 4. Known gaps
+## 4. Coverage
+
+`mvn verify` writes a JaCoCo report to `target/site/jacoco/index.html`. It is a report
+only, with no minimum: coverage shows which code no test runs, not whether the tests would
+notice a bug (section 3 does that). After commit `4ea5d2a`: **98.6 % of lines, 84.2 % of
+branches, 97.4 % of instructions.** Everything not covered is accounted for:
+
+| Where | Not covered | Why |
+|---|---|---|
+| `BatchTally.main` | the `System.exit` call | Deliberate. Tests drive `execute`, which returns the exit code. `main` only passes it on. |
+| `BatchTally.execute` | `stress` with no run or thread count | The defaults (200 runs, 16 threads) are too slow for a unit run. The stage 6 evidence runs them. |
+| `StressHarness.stress` | the "crashed worker" handler and branches | Since stage 3, task exceptions come back through their `Future`, so the handler never fires and "with a crashed worker" is 0 by construction (QUALITY-AUDIT.md J8). |
+| `StressHarness.stress` | a wrong held-case or note count; more than 10 failed runs | Same comparison and the same print limit as the wrong grand total and the wrong runs, which are tested. |
+| `TallyRunner.resultOf` | rethrowing an `Error` | Needs a test seam that was not approved (see section 5). |
+
+## 5. Known gaps
 
 - **Sort order on NTFS (P5a).** NTFS already returns directory entries in name order, so
   removing the sort changes nothing on Windows and `listsLogFilesInSortedOrder` cannot fail

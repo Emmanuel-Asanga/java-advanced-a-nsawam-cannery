@@ -43,6 +43,30 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
             </plugin>
+            <!-- Test coverage report: target/site/jacoco/index.html after `mvn verify`.
+                 Report only, no minimum: coverage shows untested code, it does not prove
+                 the tests are good (see TESTING.md for the planted-bug evidence).
+                 0.8.14 is the first release that supports running on JDK 25. -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.14</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
             <!-- Main-Class in the manifest, so the packaged jar runs with `java -jar`. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
